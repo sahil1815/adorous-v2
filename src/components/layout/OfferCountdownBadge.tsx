@@ -110,7 +110,7 @@ export default function OfferCountdownBadge() {
     // Stays at the place where it is taken
   };
 
-  if (!isOfferActive || remainingSeconds <= 0 || isDismissed) return null;
+  if (!isOfferActive || remainingSeconds <= 0 || isDismissed || settings?.offerType === 'DIRECT_DISCOUNT') return null;
 
   const mins = Math.floor(remainingSeconds / 60);
   const secs = remainingSeconds % 60;

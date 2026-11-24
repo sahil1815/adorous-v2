@@ -21,7 +21,10 @@ import {
   FileCode2,
   DollarSign,
   Users,
-  Repeat
+  Repeat,
+  Zap,
+  Sparkles,
+  Layers,
 } from 'lucide-react';
 import {
   getWelcomeOfferSettings,
@@ -42,6 +45,8 @@ export default function AdminWelcomeOfferPage() {
   // Form fields
   const [enabled, setEnabled] = useState(true);
   const [offerMode, setOfferMode] = useState<WelcomeOfferSettingsData['offerMode']>('EVERY_VISIT');
+  const [offerType, setOfferType] = useState<WelcomeOfferSettingsData['offerType']>('FLOATING_POPUP');
+  const [discountReason, setDiscountReason] = useState<string>('Special Storewide Offer');
   const [discountPercent, setDiscountPercent] = useState<number>(10);
   const [delaySeconds, setDelaySeconds] = useState<number>(5);
   const [durationMinutes, setDurationMinutes] = useState<number>(30);
@@ -54,6 +59,9 @@ export default function AdminWelcomeOfferPage() {
   const [skipButtonText, setSkipButtonText] = useState('');
   const [timerLabel, setTimerLabel] = useState('');
   const [badgeText, setBadgeText] = useState('');
+
+  // Live preview tab selector: 'AUTO' matches offerType, or admin can toggle manually
+  const [previewTab, setPreviewTab] = useState<'AUTO' | 'POPUP' | 'CART'>('AUTO');
 
   // Load from DB on mount
   useEffect(() => {
@@ -83,6 +91,8 @@ export default function AdminWelcomeOfferPage() {
         setSettings(data);
         setEnabled(data.enabled);
         setOfferMode(data.offerMode || 'EVERY_VISIT');
+        setOfferType(data.offerType || 'FLOATING_POPUP');
+        setDiscountReason(data.discountReason || DEFAULT_WELCOME_OFFER_SETTINGS.discountReason);
         setDiscountPercent(data.discountPercent);
         setDelaySeconds(data.delaySeconds);
         setDurationMinutes(data.durationMinutes);
@@ -107,6 +117,8 @@ export default function AdminWelcomeOfferPage() {
   const handleResetToDefaults = () => {
     setEnabled(DEFAULT_WELCOME_OFFER_SETTINGS.enabled);
     setOfferMode(DEFAULT_WELCOME_OFFER_SETTINGS.offerMode);
+    setOfferType(DEFAULT_WELCOME_OFFER_SETTINGS.offerType);
+    setDiscountReason(DEFAULT_WELCOME_OFFER_SETTINGS.discountReason);
     setDiscountPercent(DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent);
     setDelaySeconds(DEFAULT_WELCOME_OFFER_SETTINGS.delaySeconds);
     setDurationMinutes(DEFAULT_WELCOME_OFFER_SETTINGS.durationMinutes);
@@ -140,7 +152,12 @@ export default function AdminWelcomeOfferPage() {
       return;
     }
 
-    if (!welcomeTitle.trim()) {
+    if (offerType === 'DIRECT_DISCOUNT' && !discountReason.trim()) {
+      setErrorMessage('Discount reason cannot be empty for Direct Discount mode.');
+      return;
+    }
+
+    if (offerType === 'FLOATING_POPUP' && !welcomeTitle.trim()) {
       setErrorMessage('Modal title cannot be empty.');
       return;
     }
@@ -150,17 +167,19 @@ export default function AdminWelcomeOfferPage() {
       const payload = {
         enabled,
         offerMode,
+        offerType,
+        discountReason: discountReason.trim() || 'Special Storewide Offer',
         discountPercent: Number(discountPercent),
         delaySeconds: Number(delaySeconds),
         durationMinutes: Number(durationMinutes),
         maxDiscountAmount: maxDiscountAmount !== null && maxDiscountAmount !== undefined ? Number(maxDiscountAmount) : null,
         minOrderAmount: minOrderAmount !== null && minOrderAmount !== undefined ? Number(minOrderAmount) : null,
-        welcomeTitle: welcomeTitle.trim(),
-        welcomeSubtext: welcomeSubtext.trim(),
-        ctaButtonText: ctaButtonText.trim(),
-        skipButtonText: skipButtonText.trim(),
-        timerLabel: timerLabel.trim(),
-        badgeText: badgeText.trim(),
+        welcomeTitle: welcomeTitle.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.welcomeTitle,
+        welcomeSubtext: welcomeSubtext.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.welcomeSubtext,
+        ctaButtonText: ctaButtonText.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.ctaButtonText,
+        skipButtonText: skipButtonText.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.skipButtonText,
+        timerLabel: timerLabel.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.timerLabel,
+        badgeText: badgeText.trim() || DEFAULT_WELCOME_OFFER_SETTINGS.badgeText,
       };
 
       // 1. Try REST API endpoint first (avoids RSC Flight stream re-render errors)
@@ -230,11 +249,18 @@ export default function AdminWelcomeOfferPage() {
               Welcome & Visitor Offer
             </h1>
             <span className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
+              offerType === 'DIRECT_DISCOUNT'
+                ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+            }`}>
+              {offerType === 'DIRECT_DISCOUNT' ? 'System: Direct Storewide Discount (No Popup)' : 'System: Floating Popup Window'}
+            </span>
+            <span className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border ${
               offerMode === 'EVERY_VISIT'
                 ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                 : 'bg-gold/15 text-gold border-gold/30'
             }`}>
-              {offerMode === 'EVERY_VISIT' ? 'Mode: Every Visit' : 'Mode: First Visit Only'}
+              {offerMode === 'EVERY_VISIT' ? 'Audience: Every Visit' : 'Audience: First Visit Only'}
             </span>
           </div>
           <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
@@ -318,6 +344,131 @@ export default function AdminWelcomeOfferPage() {
                     {enabled ? 'Active / Enabled' : 'Disabled'}
                   </span>
                 </label>
+              </div>
+
+              {/* Delivery System: Floating Window Popup vs Direct Automatic Discount */}
+              <div className="p-4 rounded-xs bg-[#191919] border border-white/5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-gold" />
+                    <span className="text-xs font-semibold text-paper uppercase tracking-wider">
+                      Offer Delivery System
+                    </span>
+                  </div>
+                  <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                    offerType === 'DIRECT_DISCOUNT'
+                      ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                      : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30'
+                  }`}>
+                    {offerType === 'DIRECT_DISCOUNT' ? 'Direct Discount · No Pop-up' : 'Floating Popup · Delay Trigger'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* System 1: Floating Popup */}
+                  <button
+                    type="button"
+                    onClick={() => setOfferType('FLOATING_POPUP')}
+                    className={`text-left rounded-xs p-3.5 border transition-all relative ${
+                      offerType === 'FLOATING_POPUP'
+                        ? 'bg-indigo-950/25 border-indigo-500/70 shadow-sm shadow-indigo-950/30'
+                        : 'bg-[#141414] border-white/10 hover:border-white/20 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                          offerType === 'FLOATING_POPUP'
+                            ? 'border-indigo-400 bg-indigo-500'
+                            : 'border-white/30 bg-transparent'
+                        }`}>
+                          {offerType === 'FLOATING_POPUP' && (
+                            <div className="w-1.5 h-1.5 rounded-full bg-black" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-paper">
+                          Floating Window Popup
+                        </span>
+                      </div>
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-indigo-400 px-1.5 py-0.2 rounded bg-indigo-500/10 border border-indigo-500/30">
+                        Delay Triggered
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-paper/70 mt-2 pl-6 leading-relaxed">
+                      Interactive floating popup modal appears after continuous site delay. Visitors receive floating countdown pill and timed exclusive offer.
+                    </p>
+                  </button>
+
+                  {/* System 2: Direct Discount (No Popup) */}
+                  <button
+                    type="button"
+                    onClick={() => setOfferType('DIRECT_DISCOUNT')}
+                    className={`text-left rounded-xs p-3.5 border transition-all relative ${
+                      offerType === 'DIRECT_DISCOUNT'
+                        ? 'bg-amber-950/25 border-amber-500/70 shadow-sm shadow-amber-950/30'
+                        : 'bg-[#141414] border-white/10 hover:border-white/20 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                          offerType === 'DIRECT_DISCOUNT'
+                            ? 'border-amber-400 bg-amber-500'
+                            : 'border-white/30 bg-transparent'
+                        }`}>
+                          {offerType === 'DIRECT_DISCOUNT' && (
+                            <div className="w-1.5 h-1.5 rounded-full bg-black" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-paper">
+                          Direct Automatic Discount
+                        </span>
+                      </div>
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-amber-400 px-1.5 py-0.2 rounded bg-amber-500/10 border border-amber-500/30">
+                        No Pop-up Message
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-paper/70 mt-2 pl-6 leading-relaxed">
+                      Floating popup window is stopped. Offer percentage is automatically given to all products immediately. Discount reason is shown at the cart page.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {/* Discount Reason & Cart Display Label */}
+              <div className={`p-4 rounded-xs border transition-all ${
+                offerType === 'DIRECT_DISCOUNT'
+                  ? 'bg-amber-950/20 border-amber-500/40 shadow-sm shadow-amber-950/20'
+                  : 'bg-[#191919] border-white/5'
+              }`}>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-gold" />
+                    <label className="text-xs font-semibold text-paper uppercase tracking-wider">
+                      Discount Reason (Shown at Product Cart Page)
+                    </label>
+                  </div>
+                  <span className={`text-[10px] font-mono px-2 py-0.2 rounded-full border ${
+                    offerType === 'DIRECT_DISCOUNT'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-white/5 text-paper/50 border-white/10'
+                  }`}>
+                    Cart & Checkout Reason
+                  </span>
+                </div>
+                <p className="text-[11px] text-paper/60 mb-2.5 leading-relaxed">
+                  The discount reason displayed to customers in the Cart Drawer and Checkout page where the discount is showing (e.g. &ldquo;Special Storewide Offer 20% Off: -৳500&rdquo;).
+                </p>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={discountReason}
+                    onChange={(e) => setDiscountReason(e.target.value)}
+                    placeholder="e.g. Special Storewide Offer, Flash Sale, Eid Special"
+                    className="w-full bg-[#1C1C1C] border border-white/15 rounded-xs px-3.5 py-2.5 text-sm text-paper focus:outline-none focus:border-gold transition-colors font-sans"
+                    required
+                  />
+                </div>
               </div>
 
               {/* Target Audience & Recurrence Frequency */}
@@ -455,7 +606,9 @@ export default function AdminWelcomeOfferPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-paper/50 mt-1">
-                    Continuous seconds on site before popup & discount trigger (default: 5)
+                    {offerType === 'DIRECT_DISCOUNT'
+                      ? '⚡ Bypassed in Direct Discount mode (applies immediately on first visit)'
+                      : 'Continuous seconds on site before popup & discount trigger (default: 5)'}
                   </p>
                 </div>
 
@@ -478,7 +631,11 @@ export default function AdminWelcomeOfferPage() {
                       min
                     </span>
                   </div>
-                  <p className="text-[11px] text-paper/50 mt-1">Countdown active window (default: 30)</p>
+                  <p className="text-[11px] text-paper/50 mt-1">
+                    {offerType === 'DIRECT_DISCOUNT'
+                      ? '⚡ In Direct Discount mode, discount remains active storewide while enabled'
+                      : 'Countdown active window after popup is unlocked (default: 30)'}
+                  </p>
                 </div>
 
                 {/* Max Discount Cap */}
@@ -535,12 +692,30 @@ export default function AdminWelcomeOfferPage() {
 
             {/* Card 2: Modal Copy & Text Fields */}
             <div className="bg-[#141414] border border-white/10 rounded-xs p-6 space-y-4">
-              <div className="flex items-center gap-2.5 pb-4 border-b border-white/5">
-                <Type className="w-4 h-4 text-gold" />
-                <h2 className="text-sm font-semibold text-paper uppercase tracking-wider">
-                  Popup Content & Text Copy
-                </h2>
+              <div className="flex items-center justify-between pb-4 border-b border-white/5">
+                <div className="flex items-center gap-2.5">
+                  <Type className="w-4 h-4 text-gold" />
+                  <h2 className="text-sm font-semibold text-paper uppercase tracking-wider">
+                    Popup Content & Text Copy
+                  </h2>
+                </div>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                  offerType === 'DIRECT_DISCOUNT'
+                    ? 'bg-zinc-800 text-zinc-400 border-zinc-700'
+                    : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/30'
+                }`}>
+                  {offerType === 'DIRECT_DISCOUNT' ? 'Preserved for Popup Mode' : 'Live on Storefront'}
+                </span>
               </div>
+
+              {offerType === 'DIRECT_DISCOUNT' && (
+                <div className="p-3 bg-[#191919] border border-amber-500/20 rounded-xs flex items-center gap-2 text-xs text-amber-200/80">
+                  <Zap className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>
+                    Direct Automatic Discount mode is active (no floating popup). These text fields are safely preserved and will be used whenever you switch back to Floating Window Popup mode.
+                  </span>
+                </div>
+              )}
 
               {/* Badge Text */}
               <div>
@@ -715,108 +890,226 @@ export default function AdminWelcomeOfferPage() {
         {/* Right Live Preview Column (5 cols) */}
         <div className="lg:col-span-5 sticky top-24 space-y-6">
           <div className="bg-[#141414] border border-white/10 rounded-xs p-6 space-y-5">
+            {/* Live Preview Header with Dual Tabs */}
             <div className="flex items-center justify-between pb-3 border-b border-white/5">
               <div className="flex items-center gap-2">
                 <Eye className="w-4 h-4 text-gold" />
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-paper">
-                  Real-Time Popup Preview
+                  Live Visual Preview
                 </h3>
               </div>
-              <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/30">
-                Interactive Preview
-              </span>
-            </div>
-
-            {/* Popup Card Preview Mockup */}
-            <div className="relative w-full max-w-sm mx-auto overflow-hidden rounded-2xl shadow-2xl bg-ink border border-gold/30">
-              {/* Inner modal content */}
-              <div className="relative">
-                {/* Close button mockup */}
-                <div className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-ink-soft/80 text-gold/60">
-                  <X className="w-3.5 h-3.5" />
-                </div>
-
-                {/* Decorative header */}
-                <div className="relative h-24 overflow-hidden flex items-center justify-center bg-gradient-to-b from-gold/15 to-transparent">
-                  <div className="w-12 h-12 rounded-full gold-gradient-bg flex items-center justify-center shadow-lg">
-                    <Gift className="w-6 h-6 text-ink" />
-                  </div>
-                </div>
-
-                {/* Content */}
-                <div className="px-5 pb-6 pt-2 text-center space-y-3">
-                  {/* Badge */}
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/10 border border-gold/20">
-                    <Tag className="w-3 h-3 text-gold" />
-                    <span className="text-[10px] font-medium tracking-wider uppercase text-gold-light">
-                      {badgeText || 'Exclusive First Visit Offer'}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <h4 className="text-xl font-bold text-gold-light leading-tight tracking-tight">
-                    {welcomeTitle || 'Welcome to Adorous Fashion'}
-                  </h4>
-
-                  {/* Subtext */}
-                  <p className="text-xs text-gold-light/70 leading-relaxed max-w-xs mx-auto font-sans line-clamp-3">
-                    {welcomeSubtext || 'Enjoy an exclusive discount on your first order.'}
-                  </p>
-
-                  {/* Discount percentage */}
-                  <div className="py-1">
-                    <div className="inline-flex items-baseline gap-1">
-                      <span className="text-4xl font-extrabold gold-gradient-text tabular-nums tracking-tight">
-                        {discountPercent}%
-                      </span>
-                      <span className="text-sm text-gold/80 font-sans font-medium uppercase tracking-wider">
-                        off
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-gold/50 mt-0.5 font-sans flex items-center justify-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      Valid for {durationMinutes} minutes after you close this popup
-                    </p>
-                  </div>
-
-                  {/* CTA Button */}
-                  <div className="w-full py-3 px-4 rounded-xl font-sans font-semibold text-xs tracking-wider uppercase gold-gradient-bg text-ink shadow-md shadow-gold/20 text-center cursor-default">
-                    {ctaButtonText || 'Start Shopping Now'}
-                  </div>
-
-                  {/* Skip Link */}
-                  <div className="text-[11px] text-gold/40 hover:text-gold/60 underline underline-offset-2 cursor-default">
-                    {skipButtonText || 'No thanks, continue browsing'}
-                  </div>
-                </div>
+              <div className="flex items-center gap-1 bg-[#1A1A1A] p-0.5 rounded border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('CART')}
+                  className={`px-2.5 py-1 text-[10px] uppercase font-semibold rounded transition-all ${
+                    (previewTab === 'CART' || (previewTab === 'AUTO' && offerType === 'DIRECT_DISCOUNT'))
+                      ? 'gold-gradient-bg text-ink shadow-sm'
+                      : 'text-paper/60 hover:text-paper'
+                  }`}
+                >
+                  Cart Preview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTab('POPUP')}
+                  className={`px-2.5 py-1 text-[10px] uppercase font-semibold rounded transition-all ${
+                    (previewTab === 'POPUP' || (previewTab === 'AUTO' && offerType === 'FLOATING_POPUP'))
+                      ? 'gold-gradient-bg text-ink shadow-sm'
+                      : 'text-paper/60 hover:text-paper'
+                  }`}
+                >
+                  Popup Preview
+                </button>
               </div>
             </div>
 
-            {/* Floating Pill Preview */}
-            <div className="pt-4 border-t border-white/5 space-y-3">
-              <span className="text-[11px] font-medium text-paper/60 uppercase tracking-wider block">
-                Floating Countdown Pill (Sticky top-right)
-              </span>
-
-              <div className="flex items-center justify-center py-2">
-                <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-ink shadow-xl border border-gold/30">
-                  <div className="w-5 h-5 rounded-full gold-gradient-bg flex items-center justify-center shrink-0">
-                    <Tag className="w-2.5 h-2.5 text-ink" />
-                  </div>
-                  <div className="flex flex-col leading-none text-left">
-                    <span className="text-[9px] uppercase tracking-wider text-gold/60 font-sans font-medium">
-                      {discountPercent}% off · {timerLabel || 'New Visitor Offer'}
-                    </span>
-                    <div className="flex items-center gap-1 mt-0.5">
-                      <Clock className="w-2.5 h-2.5 text-gold-light" />
-                      <span className="text-xs font-mono font-bold tracking-wide text-gold-light">
-                        {String(durationMinutes).padStart(2, '0')}:00
+            {/* PREVIEW VIEW 1: PRODUCT CART DRAWER PREVIEW */}
+            {(previewTab === 'CART' || (previewTab === 'AUTO' && offerType === 'DIRECT_DISCOUNT')) ? (
+              <div className="space-y-4">
+                <div className="relative w-full max-w-sm mx-auto overflow-hidden rounded-xl shadow-2xl bg-[#1C1C1C] border border-gold/30">
+                  {/* Cart Header */}
+                  <div className="px-4 py-3 bg-[#171717] border-b border-white/10 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <ShoppingBag className="w-4 h-4 text-gold" />
+                      <span className="text-xs font-bold text-paper uppercase tracking-wider">
+                        Cart Drawer (1 Item)
                       </span>
+                    </div>
+                    <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      {offerType === 'DIRECT_DISCOUNT' ? 'No Pop-up · Automatic' : 'Popup Discount Active'}
+                    </span>
+                  </div>
+
+                  {/* Sample Cart Item */}
+                  <div className="p-4 border-b border-white/5 space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="w-14 h-14 rounded-xs bg-[#252525] border border-white/10 flex items-center justify-center shrink-0">
+                        <Gift className="w-6 h-6 text-gold/40" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-xs font-semibold text-paper truncate">
+                          Royal Filigree Churi Set
+                        </h4>
+                        <p className="text-[10px] text-paper/50">Colour: Antique Gold · Qty: 1</p>
+                        <div className="flex items-baseline gap-2 mt-1">
+                          <span className="text-xs font-bold text-paper">
+                            ৳{Math.round(2500 * (1 - discountPercent / 100)).toLocaleString('en-BD')}
+                          </span>
+                          <span className="text-[10px] text-paper/40 line-through">
+                            ৳2,500
+                          </span>
+                          <span className="text-[9px] font-bold text-amber-400 bg-amber-950/40 px-1 py-0.2 rounded border border-amber-500/30">
+                            {discountPercent}% OFF
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Cart Drawer Footer & Discount Reason Row */}
+                  <div className="p-4 bg-[#141414] space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-paper/60 font-medium">Estimated Subtotal</span>
+                      <span className="font-semibold tabular-nums text-paper/50 line-through">
+                        ৳2,500
+                      </span>
+                    </div>
+
+                    {/* Highlighted Discount Reason Row */}
+                    <div className="p-2.5 rounded-xs bg-amber-950/25 border border-amber-500/40 space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
+                          <Gift className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span>{(discountReason || 'Special Storewide Offer').trim()} {discountPercent}% Off</span>
+                        </span>
+                        <span className="font-bold text-xs text-emerald-400 tabular-nums">
+                          -৳{Math.round(2500 * (discountPercent / 100)).toLocaleString('en-BD')}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-amber-300/70 pl-5">
+                        {offerType === 'DIRECT_DISCOUNT'
+                          ? 'Applied automatically on all products'
+                          : 'Unlocked via visitor welcome offer'}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs pt-1">
+                      <span className="text-paper font-semibold">You Pay</span>
+                      <span className="font-bold text-base text-gold tabular-nums">
+                        ৳{Math.round(2500 - 2500 * (discountPercent / 100)).toLocaleString('en-BD')}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-[10px] text-paper/60 pt-1">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>Cash on Delivery (COD) · Zero advance required</span>
+                    </div>
+
+                    <div className="w-full py-2.5 rounded-xs gold-gradient-bg text-ink font-semibold text-xs text-center uppercase tracking-wider mt-2 cursor-default">
+                      Proceed to Checkout
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-paper/50 text-center">
+                  Live preview of how the discount reason appears in the product cart drawer.
+                </p>
+              </div>
+            ) : (
+              /* PREVIEW VIEW 2: POPUP CARD PREVIEW MOCKUP */
+              <div className="space-y-4">
+                <div className="relative w-full max-w-sm mx-auto overflow-hidden rounded-2xl shadow-2xl bg-ink border border-gold/30">
+                  {/* Inner modal content */}
+                  <div className="relative">
+                    {/* Close button mockup */}
+                    <div className="absolute top-3 right-3 z-10 w-7 h-7 flex items-center justify-center rounded-full bg-ink-soft/80 text-gold/60">
+                      <X className="w-3.5 h-3.5" />
+                    </div>
+
+                    {/* Decorative header */}
+                    <div className="relative h-24 overflow-hidden flex items-center justify-center bg-gradient-to-b from-gold/15 to-transparent">
+                      <div className="w-12 h-12 rounded-full gold-gradient-bg flex items-center justify-center shadow-lg">
+                        <Gift className="w-6 h-6 text-ink" />
+                      </div>
+                    </div>
+
+                    {/* Content */}
+                    <div className="px-5 pb-6 pt-2 text-center space-y-3">
+                      {/* Badge */}
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gold/10 border border-gold/20">
+                        <Tag className="w-3 h-3 text-gold" />
+                        <span className="text-[10px] font-medium tracking-wider uppercase text-gold-light">
+                          {badgeText || 'Exclusive First Visit Offer'}
+                        </span>
+                      </div>
+
+                      {/* Title */}
+                      <h4 className="text-xl font-bold text-gold-light leading-tight tracking-tight">
+                        {welcomeTitle || 'Welcome to Adorous Fashion'}
+                      </h4>
+
+                      {/* Subtext */}
+                      <p className="text-xs text-gold-light/70 leading-relaxed max-w-xs mx-auto font-sans line-clamp-3">
+                        {welcomeSubtext || 'Enjoy an exclusive discount on your first order.'}
+                      </p>
+
+                      {/* Discount percentage */}
+                      <div className="py-1">
+                        <div className="inline-flex items-baseline gap-1">
+                          <span className="text-4xl font-extrabold gold-gradient-text tabular-nums tracking-tight">
+                            {discountPercent}%
+                          </span>
+                          <span className="text-sm text-gold/80 font-sans font-medium uppercase tracking-wider">
+                            off
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-gold/50 mt-0.5 font-sans flex items-center justify-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          Valid for {durationMinutes} minutes after you close this popup
+                        </p>
+                      </div>
+
+                      {/* CTA Button */}
+                      <div className="w-full py-3 px-4 rounded-xl font-sans font-semibold text-xs tracking-wider uppercase gold-gradient-bg text-ink shadow-md shadow-gold/20 text-center cursor-default">
+                        {ctaButtonText || 'Start Shopping Now'}
+                      </div>
+
+                      {/* Skip Link */}
+                      <div className="text-[11px] text-gold/40 hover:text-gold/60 underline underline-offset-2 cursor-default">
+                        {skipButtonText || 'No thanks, continue browsing'}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Floating Pill Preview */}
+                <div className="pt-4 border-t border-white/5 space-y-3">
+                  <span className="text-[11px] font-medium text-paper/60 uppercase tracking-wider block">
+                    Floating Countdown Pill (Sticky top-right)
+                  </span>
+
+                  <div className="flex items-center justify-center py-2">
+                    <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-ink shadow-xl border border-gold/30">
+                      <div className="w-5 h-5 rounded-full gold-gradient-bg flex items-center justify-center shrink-0">
+                        <Tag className="w-2.5 h-2.5 text-ink" />
+                      </div>
+                      <div className="flex flex-col leading-none text-left">
+                        <span className="text-[9px] uppercase tracking-wider text-gold/60 font-sans font-medium">
+                          {discountPercent}% off · {timerLabel || 'New Visitor Offer'}
+                        </span>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <Clock className="w-2.5 h-2.5 text-gold-light" />
+                          <span className="text-xs font-mono font-bold tracking-wide text-gold-light">
+                            {String(durationMinutes).padStart(2, '0')}:00
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {/* Status Summary */}
             <div className="p-3.5 rounded-xs bg-[#1C1C1C] border border-white/5 space-y-1.5 text-xs">
@@ -827,6 +1120,18 @@ export default function AdminWelcomeOfferPage() {
                 </span>
               </div>
               <div className="flex items-center justify-between">
+                <span className="text-paper/50">Delivery System:</span>
+                <span className={`font-semibold ${offerType === 'DIRECT_DISCOUNT' ? 'text-amber-400' : 'text-indigo-400'}`}>
+                  {offerType === 'DIRECT_DISCOUNT' ? 'Direct Discount (No Popup)' : 'Floating Popup Window'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-paper/50">Discount Reason:</span>
+                <span className="font-semibold text-paper truncate max-w-[180px]">
+                  {discountReason || 'Special Storewide Offer'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
                 <span className="text-paper/50">Audience Mode:</span>
                 <span className={`font-semibold ${offerMode === 'EVERY_VISIT' ? 'text-emerald-400' : 'text-gold-light'}`}>
                   {offerMode === 'EVERY_VISIT' ? 'Every Visit (All Visitors)' : 'First Visit Only'}
@@ -834,11 +1139,15 @@ export default function AdminWelcomeOfferPage() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-paper/50">Continuous Delay:</span>
-                <span className="font-mono text-paper">{delaySeconds} seconds</span>
+                <span className="font-mono text-paper">
+                  {offerType === 'DIRECT_DISCOUNT' ? 'Bypassed (Immediate)' : `${delaySeconds} seconds`}
+                </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-paper/50">Active Countdown:</span>
-                <span className="font-mono text-paper">{durationMinutes} minutes</span>
+                <span className="text-paper/50">Active Duration:</span>
+                <span className="font-mono text-paper">
+                  {offerType === 'DIRECT_DISCOUNT' ? 'Persistent Storewide' : `${durationMinutes} minutes`}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-paper/50">Discount Cap:</span>

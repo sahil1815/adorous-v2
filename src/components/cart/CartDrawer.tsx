@@ -4,7 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
-import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
+import { useNewVisitorOffer, getItemComparePrice } from '@/context/NewVisitorOfferContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MessageCircle, Truck, ShieldCheck, ChevronDown, Sparkles, Gift, AlertCircle } from 'lucide-react';
@@ -300,8 +300,25 @@ export default function CartDrawer() {
                       </button>
                     </div>
 
-                    <div className="text-sm font-semibold text-ink tabular-nums">
-                      ৳{formatPrice(item.product.price * item.quantity)}
+                    <div className="text-sm font-semibold text-ink tabular-nums text-right">
+                      {isOfferActive ? (() => {
+                        const cp = getItemComparePrice(item);
+                        const targetPrice = Math.round(cp * (1 - discountPercent / 100));
+                        const effectivePrice = Math.min(Number(item.product.price) || targetPrice, targetPrice);
+                        const hasDiscount = cp > effectivePrice;
+                        return (
+                          <div className="flex flex-col items-end">
+                            <span>৳{formatPrice(effectivePrice * item.quantity)}</span>
+                            {hasDiscount && (
+                              <span className="text-[11px] text-text-muted line-through font-normal">
+                                ৳{formatPrice(cp * item.quantity)}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })() : (
+                        <span>৳{formatPrice(item.product.price * item.quantity)}</span>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -324,14 +341,22 @@ export default function CartDrawer() {
             {nvoDiscount > 0 && (
               <>
                 <div className="flex items-center justify-between text-sm">
-                  <span className="inline-flex items-center gap-1 text-amber-700">
-                    <Gift className="w-3.5 h-3.5" />
-                    <span className="font-medium text-xs">{(settings?.timerLabel?.trim() || 'Special Offer')} {discountPercent}% Off</span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-800">
+                    <Gift className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span className="font-semibold text-xs tracking-tight">
+                      {(settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer')} {discountPercent}% Off
+                    </span>
                   </span>
                   <span className="font-semibold text-sm text-success tabular-nums">
                     -৳{formatPrice(nvoDiscount)}
                   </span>
                 </div>
+                {settings?.offerType === 'DIRECT_DISCOUNT' && (
+                  <div className="text-[11px] text-amber-800/80 -mt-1 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 inline-block"></span>
+                    <span>Applied automatically on all products</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-ink font-semibold">You Pay</span>
                   <span className="font-bold text-lg text-ink tabular-nums">

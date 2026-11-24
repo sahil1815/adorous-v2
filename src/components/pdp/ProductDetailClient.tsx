@@ -1096,7 +1096,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                         )}
                         <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60">
                           <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                          {effectiveDiscountPct}% OFF · {hasHigherExistingDiscount ? 'Special Offer' : (settings?.timerLabel?.trim() || 'Special Offer')}
+                          {effectiveDiscountPct}% OFF · {hasHigherExistingDiscount ? 'Special Offer' : (settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer')}
                         </span>
                       </>
                     );

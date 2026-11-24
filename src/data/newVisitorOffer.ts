@@ -5,11 +5,16 @@
  */
 
 export type WelcomeOfferMode = 'EVERY_VISIT' | 'FIRST_VISIT_ONLY';
+export type WelcomeOfferType = 'FLOATING_POPUP' | 'DIRECT_DISCOUNT';
 
 export interface WelcomeOfferSettingsData {
   id: string;
   enabled: boolean;
   offerMode: WelcomeOfferMode;
+  /** Delivery system: 'FLOATING_POPUP' (continuous delay window) or 'DIRECT_DISCOUNT' (immediate on all products, no popup) */
+  offerType: WelcomeOfferType;
+  /** Reason shown to the customer in the cart & checkout where discount is displayed */
+  discountReason: string;
   discountPercent: number;
   delaySeconds: number;
   durationMinutes: number;
@@ -30,6 +35,12 @@ export const NEW_VISITOR_OFFER = {
 
   /** Offer frequency mode: 'EVERY_VISIT' (all visitors on each visit) or 'FIRST_VISIT_ONLY' (strict 1-time) */
   offerMode: 'EVERY_VISIT' as WelcomeOfferMode,
+
+  /** Delivery system: 'FLOATING_POPUP' (popup window after continuous delay) or 'DIRECT_DISCOUNT' (silent storewide discount on all products) */
+  offerType: 'FLOATING_POPUP' as WelcomeOfferType,
+
+  /** Reason displayed at product cart page & checkout when discount applies */
+  discountReason: 'Special Storewide Offer',
 
   /** Discount percentage applied to all products */
   discountPercent: 10,
@@ -63,6 +74,8 @@ export const DEFAULT_WELCOME_OFFER_SETTINGS: WelcomeOfferSettingsData = {
   id: 'default',
   enabled: NEW_VISITOR_OFFER.enabled,
   offerMode: NEW_VISITOR_OFFER.offerMode,
+  offerType: NEW_VISITOR_OFFER.offerType,
+  discountReason: NEW_VISITOR_OFFER.discountReason,
   discountPercent: NEW_VISITOR_OFFER.discountPercent,
   delaySeconds: NEW_VISITOR_OFFER.delaySeconds,
   durationMinutes: NEW_VISITOR_OFFER.durationMinutes,

@@ -59,6 +59,10 @@ export interface NewVisitorOfferContextType {
   discountPercent: number;
   /** Active offer mode: 'EVERY_VISIT' or 'FIRST_VISIT_ONLY' */
   offerMode: WelcomeOfferSettingsData['offerMode'];
+  /** Active offer system: 'FLOATING_POPUP' or 'DIRECT_DISCOUNT' */
+  offerType: WelcomeOfferSettingsData['offerType'];
+  /** Discount reason shown in cart and checkout */
+  discountReason: string;
   /** Current offer settings */
   settings: WelcomeOfferSettingsData;
   /** Whether current session is in admin preview/test mode */
@@ -256,6 +260,25 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
       return;
     }
 
+    // ── SYSTEM 2: DIRECT AUTOMATIC DISCOUNT (NO FLOATING POPUP) ─────────
+    if (currentSettings.offerType === 'DIRECT_DISCOUNT') {
+      const used = getStorageItem('used', isPreview, currentSettings.offerMode);
+      if (used === 'true' && currentSettings.offerMode === 'FIRST_VISIT_ONLY') {
+        setIsOfferActive(false);
+        setIsModalOpen(false);
+        setRemainingSeconds(0);
+        setIsHydrated(true);
+        return;
+      }
+      // Guarantee zero floating pop-up window, instant automatic discount on all products
+      setIsModalOpen(false);
+      setIsOfferActive(true);
+      setRemainingSeconds(86400);
+      setIsHydrated(true);
+      return;
+    }
+
+    // ── SYSTEM 1: FLOATING WINDOW POPUP (DELAY TRIGGERED) ───────────────
     const isEveryVisit = currentSettings.offerMode === 'EVERY_VISIT';
     const durationMs = (currentSettings.durationMinutes || 30) * 60 * 1000;
 
@@ -392,6 +415,14 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
 
   // ── 4. Active Countdown Ticker (Wall-Clock Synchronized) ──────────
   useEffect(() => {
+    if (settings.offerType === 'DIRECT_DISCOUNT') {
+      if (countdownIntervalRef.current) {
+        clearInterval(countdownIntervalRef.current);
+        countdownIntervalRef.current = null;
+      }
+      return;
+    }
+
     if (!isOfferActive || remainingSeconds <= 0) {
       if (countdownIntervalRef.current) {
         clearInterval(countdownIntervalRef.current);
@@ -468,7 +499,8 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
   // ── 6. Calculate Flat Discount Amount ────────────────────────────
   const calculateDiscount = useCallback(
     (itemsOrSubtotal: DiscountCalculableItem[] | number): number => {
-      if (!isOfferActive || remainingSeconds <= 0) return 0;
+      const isDirectMode = settings.offerType === 'DIRECT_DISCOUNT';
+      if (!isOfferActive || (!isDirectMode && remainingSeconds <= 0)) return 0;
       const pct = settings.discountPercent || 10;
 
       if (Array.isArray(itemsOrSubtotal)) {
@@ -523,7 +555,8 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         0
       );
 
-      if (!isOfferActive || remainingSeconds <= 0) {
+      const isDirectMode = settings.offerType === 'DIRECT_DISCOUNT';
+      if (!isOfferActive || (!isDirectMode && remainingSeconds <= 0)) {
         return {
           compareSubtotal: sellingSubtotal,
           discountAmount: 0,
@@ -577,11 +610,18 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
 
   // ── 7. Mark Offer as Used (After successful checkout) ────────────
   const markUsed = useCallback(() => {
-    setIsOfferActive(false);
-    setRemainingSeconds(0);
-    setIsModalOpen(false);
-    setStorageItem('used', 'true', isPreviewMode, settings.offerMode);
-  }, [isPreviewMode, settings.offerMode, setStorageItem]);
+    if (settings.offerMode === 'FIRST_VISIT_ONLY') {
+      setIsOfferActive(false);
+      setRemainingSeconds(0);
+      setIsModalOpen(false);
+      setStorageItem('used', 'true', isPreviewMode, settings.offerMode);
+    } else if (settings.offerType !== 'DIRECT_DISCOUNT') {
+      setIsOfferActive(false);
+      setRemainingSeconds(0);
+      setIsModalOpen(false);
+      setStorageItem('used', 'true', isPreviewMode, settings.offerMode);
+    }
+  }, [isPreviewMode, settings.offerMode, settings.offerType, setStorageItem]);
 
   // ── 8. Reset Preview Mode Helper (For Admin testing) ─────────────
   const resetPreviewOffer = useCallback(() => {
@@ -608,6 +648,8 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         remainingSeconds: isHydrated ? remainingSeconds : 0,
         discountPercent: settings.discountPercent,
         offerMode: settings.offerMode,
+        offerType: settings.offerType,
+        discountReason: settings.discountReason || 'Special Storewide Offer',
         settings,
         isPreviewMode,
         dismissModal,

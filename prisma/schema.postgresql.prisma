@@ -259,6 +259,8 @@ model WelcomeOfferSettings {
   id                String   @id @default("default")
   enabled           Boolean  @default(true)
   offerMode         String   @default("EVERY_VISIT") // "EVERY_VISIT" | "FIRST_VISIT_ONLY"
+  offerType         String   @default("FLOATING_POPUP") // "FLOATING_POPUP" | "DIRECT_DISCOUNT"
+  discountReason    String   @default("Special Storewide Offer")
   discountPercent   Float    @default(10)
   delaySeconds      Int      @default(5)
   durationMinutes   Int      @default(30)

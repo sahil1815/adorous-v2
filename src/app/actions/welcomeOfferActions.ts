@@ -13,6 +13,8 @@ function formatSettings(item: any): WelcomeOfferSettingsData {
     id: item.id || 'default',
     enabled: Boolean(item.enabled),
     offerMode: (item.offerMode === 'FIRST_VISIT_ONLY' ? 'FIRST_VISIT_ONLY' : 'EVERY_VISIT') as WelcomeOfferSettingsData['offerMode'],
+    offerType: (item.offerType === 'DIRECT_DISCOUNT' ? 'DIRECT_DISCOUNT' : 'FLOATING_POPUP') as WelcomeOfferSettingsData['offerType'],
+    discountReason: item.discountReason ? String(item.discountReason).trim() : DEFAULT_WELCOME_OFFER_SETTINGS.discountReason,
     discountPercent: Math.round(Number(item.discountPercent ?? DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent)),
     delaySeconds: Number(item.delaySeconds ?? DEFAULT_WELCOME_OFFER_SETTINGS.delaySeconds),
     durationMinutes: Number(item.durationMinutes ?? DEFAULT_WELCOME_OFFER_SETTINGS.durationMinutes),
@@ -34,15 +36,64 @@ function formatSettings(item: any): WelcomeOfferSettingsData {
   };
 }
 
+/**
+ * Self-healing schema migration: Ensures offerType and discountReason exist
+ * in the active database engine (MySQL or PostgreSQL) without crashing.
+ */
+async function ensureOfferColumns(): Promise<void> {
+  try {
+    // MySQL attempts
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE \`WelcomeOfferSettings\` ADD COLUMN \`offerType\` VARCHAR(191) NOT NULL DEFAULT 'FLOATING_POPUP'`
+    );
+  } catch {}
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE \`WelcomeOfferSettings\` ADD COLUMN \`discountReason\` VARCHAR(191) NOT NULL DEFAULT 'Special Storewide Offer'`
+    );
+  } catch {}
+
+  try {
+    // PostgreSQL attempts
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "WelcomeOfferSettings" ADD COLUMN IF NOT EXISTS "offerType" TEXT NOT NULL DEFAULT 'FLOATING_POPUP'`
+    );
+  } catch {}
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "WelcomeOfferSettings" ADD COLUMN IF NOT EXISTS "discountReason" TEXT NOT NULL DEFAULT 'Special Storewide Offer'`
+    );
+  } catch {}
+}
+
 export async function getWelcomeOfferSettings(): Promise<WelcomeOfferSettingsData> {
   try {
     if (!prisma.welcomeOfferSettings) {
       return DEFAULT_WELCOME_OFFER_SETTINGS;
     }
 
-    const existing = await prisma.welcomeOfferSettings.findUnique({
-      where: { id: 'default' },
-    });
+    let existing: any = null;
+    try {
+      existing = await prisma.welcomeOfferSettings.findUnique({
+        where: { id: 'default' },
+      });
+    } catch (readErr: any) {
+      // If column is missing in DB, run self-healing schema migration and retry once
+      if (
+        String(readErr).includes('Unknown column') ||
+        String(readErr).includes('does not exist') ||
+        String(readErr).includes('offerType') ||
+        String(readErr).includes('discountReason')
+      ) {
+        console.warn('[getWelcomeOfferSettings] Missing column detected, running auto-migration...');
+        await ensureOfferColumns();
+        existing = await prisma.welcomeOfferSettings.findUnique({
+          where: { id: 'default' },
+        });
+      } else {
+        throw readErr;
+      }
+    }
 
     if (existing) {
       return formatSettings(existing);
@@ -54,6 +105,8 @@ export async function getWelcomeOfferSettings(): Promise<WelcomeOfferSettingsDat
         id: 'default',
         enabled: DEFAULT_WELCOME_OFFER_SETTINGS.enabled,
         offerMode: DEFAULT_WELCOME_OFFER_SETTINGS.offerMode,
+        offerType: DEFAULT_WELCOME_OFFER_SETTINGS.offerType,
+        discountReason: DEFAULT_WELCOME_OFFER_SETTINGS.discountReason,
         discountPercent: DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent,
         delaySeconds: DEFAULT_WELCOME_OFFER_SETTINGS.delaySeconds,
         durationMinutes: DEFAULT_WELCOME_OFFER_SETTINGS.durationMinutes,
@@ -83,12 +136,14 @@ export async function updateWelcomeOfferSettings(
     return { success: false, error: 'Unauthorized: Admin authentication required.' };
   }
 
-  try {
-    const updated = await prisma.welcomeOfferSettings.upsert({
+  const runUpsert = async () => {
+    return await prisma.welcomeOfferSettings.upsert({
       where: { id: 'default' },
       update: {
         enabled: input.enabled ?? undefined,
         offerMode: input.offerMode ?? undefined,
+        offerType: input.offerType ?? undefined,
+        discountReason: input.discountReason !== undefined ? String(input.discountReason).trim() : undefined,
         discountPercent: input.discountPercent !== undefined ? Math.round(Number(input.discountPercent)) : undefined,
         delaySeconds: input.delaySeconds !== undefined ? Math.max(0, Math.round(Number(input.delaySeconds))) : undefined,
         durationMinutes: input.durationMinutes !== undefined ? Math.max(1, Math.round(Number(input.durationMinutes))) : undefined,
@@ -105,6 +160,8 @@ export async function updateWelcomeOfferSettings(
         id: 'default',
         enabled: input.enabled ?? DEFAULT_WELCOME_OFFER_SETTINGS.enabled,
         offerMode: input.offerMode ?? DEFAULT_WELCOME_OFFER_SETTINGS.offerMode,
+        offerType: input.offerType ?? DEFAULT_WELCOME_OFFER_SETTINGS.offerType,
+        discountReason: input.discountReason !== undefined ? String(input.discountReason).trim() : DEFAULT_WELCOME_OFFER_SETTINGS.discountReason,
         discountPercent: input.discountPercent !== undefined ? Number(input.discountPercent) : DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent,
         delaySeconds: input.delaySeconds !== undefined ? Math.max(0, Math.round(Number(input.delaySeconds))) : DEFAULT_WELCOME_OFFER_SETTINGS.delaySeconds,
         durationMinutes: input.durationMinutes !== undefined ? Math.max(1, Math.round(Number(input.durationMinutes))) : DEFAULT_WELCOME_OFFER_SETTINGS.durationMinutes,
@@ -118,6 +175,32 @@ export async function updateWelcomeOfferSettings(
         badgeText: input.badgeText ?? DEFAULT_WELCOME_OFFER_SETTINGS.badgeText,
       },
     });
+  };
+
+  try {
+    let updated: any = null;
+    try {
+      updated = await runUpsert();
+    } catch (upsertErr: any) {
+      if (
+        String(upsertErr).includes('Unknown column') ||
+        String(upsertErr).includes('does not exist') ||
+        String(upsertErr).includes('offerType') ||
+        String(upsertErr).includes('discountReason')
+      ) {
+        console.warn('[updateWelcomeOfferSettings] Column missing, auto-migrating and retrying...');
+        await ensureOfferColumns();
+        updated = await runUpsert();
+      } else {
+        throw upsertErr;
+      }
+    }
+
+    try {
+      revalidatePath('/admin/welcome-offer');
+      revalidatePath('/');
+      revalidatePath('/checkout');
+    } catch {}
 
     return { success: true, settings: formatSettings(updated) };
   } catch (error) {

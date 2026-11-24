@@ -33,7 +33,7 @@ export default function WelcomeOfferModal() {
     }, 350);
   };
 
-  if (!isModalOpen) return null;
+  if (!isModalOpen || settings?.offerType === 'DIRECT_DISCOUNT') return null;
 
   return (
     <div

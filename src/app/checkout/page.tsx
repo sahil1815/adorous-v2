@@ -1343,7 +1343,7 @@ export default function CheckoutPage() {
                       <div className="flex justify-between items-center text-emerald-700 font-medium">
                         <span className="flex items-center gap-1">
                           <Sparkles className="w-3 h-3" />
-                          {`${settings?.timerLabel?.trim() || 'Special Offer'} ${discountPercent}% Off`}
+                          {`${settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer'} ${discountPercent}% Off`}
                         </span>
                         <span className="tabular-nums">-৳{formatPrice(nvoDiscount)}</span>
                       </div>
