@@ -92,6 +92,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     description: p.description ?? "",
     tagline: p.tagline ?? "",
     originalPrice: p.originalPrice ?? undefined,
+    discountEnabled: (p as any).discountEnabled !== false,
     featuredRank: p.featuredRank ?? 999,
     details: p.details.map(d => d.text),
     piecesIncluded: p.piecesIncluded.map(pi => pi.text),

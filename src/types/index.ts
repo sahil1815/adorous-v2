@@ -31,6 +31,7 @@ export interface Product {
   originalPrice?: number | null;
   discount?: number | null;
   discountType?: 'percent' | 'flat' | string | null;
+  discountEnabled?: boolean;
   stockQty?: number | null;
   description: string;
   details: string[];

@@ -11,6 +11,8 @@ import {
   updateProductBadgesAction,
   updateProductPriceAction,
   toggleProductVisibilityAction,
+  toggleProductDiscountAction,
+  DiscountUpdateSummary,
 } from '@/app/actions/productActions';
 import {
   CheckCircle2,
@@ -18,13 +20,15 @@ import {
   Package,
   Loader2,
   AlertCircle,
+  Percent,
 } from 'lucide-react';
-import { calculateSellingPrice } from '@/lib/pricing';
+import { calculateSellingPrice, getProductDiscountStats } from '@/lib/pricing';
 import { CATEGORIES } from '@/data/catalogue';
 import InventoryMetricsHeader from '@/components/admin/inventory/InventoryMetricsHeader';
-import InventoryFiltersBar from '@/components/admin/inventory/InventoryFiltersBar';
+import InventoryFiltersBar, { DiscountFilterOption } from '@/components/admin/inventory/InventoryFiltersBar';
 import InventoryProductCard from '@/components/admin/inventory/InventoryProductCard';
 import ProductDeleteModal from '@/components/admin/inventory/ProductDeleteModal';
+import BulkDiscountModal from '@/components/admin/inventory/BulkDiscountModal';
 
 function fromDbProduct(p: any): Product {
   const isProdInStock = (p.inStock ?? true) && (p.stockQty === null || p.stockQty === undefined || p.stockQty > 0);
@@ -42,6 +46,7 @@ function fromDbProduct(p: any): Product {
     originalPrice: p.originalPrice ? Number(p.originalPrice) : null,
     discount: p.discount !== null && p.discount !== undefined ? Number(p.discount) : null,
     discountType: p.discountType ?? null,
+    discountEnabled: p.discountEnabled !== false,
     stockQty: p.stockQty ?? null,
     inStock: p.inStock ?? true,
     description: p.description || '',
@@ -91,6 +96,7 @@ export default function AdminInventoryPage() {
     updateProductStock,
     updateProductBadges,
     updateProductPrice,
+    applyDiscountUpdates,
     updateProductVisibility,
     getEffectiveProduct,
   } = useInventory();
@@ -103,13 +109,17 @@ export default function AdminInventoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [discountFilter, setDiscountFilter] = useState<DiscountFilterOption>('all');
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
+  const [togglingDiscountId, setTogglingDiscountId] = useState<string | null>(null);
+  const [isBulkDiscountOpen, setIsBulkDiscountOpen] = useState(false);
 
   // Inline Price Editing
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
   const [basePriceInput, setBasePriceInput] = useState<number | string>(0);
   const [discountInput, setDiscountInput] = useState<number | string>('');
   const [discountTypeInput, setDiscountTypeInput] = useState<'percent' | 'flat'>('percent');
+  const [discountEnabledInput, setDiscountEnabledInput] = useState<boolean>(true);
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [savedSuccessId, setSavedSuccessId] = useState<string | null>(null);
 
@@ -452,15 +462,18 @@ export default function AdminInventoryPage() {
     if (effective.discount !== null && effective.discount !== undefined) {
       setDiscountInput(effective.discount);
       setDiscountTypeInput((effective.discountType as any) === 'flat' ? 'flat' : 'percent');
+      setDiscountEnabledInput(effective.discountEnabled !== false);
     } else if (effective.originalPrice && effective.originalPrice > effective.price) {
       const existingPct = Math.round(
         ((effective.originalPrice - effective.price) / effective.originalPrice) * 100
       );
       setDiscountInput(existingPct);
       setDiscountTypeInput('percent');
+      setDiscountEnabledInput(true);
     } else {
       setDiscountInput('');
       setDiscountTypeInput('percent');
+      setDiscountEnabledInput(effective.discountEnabled !== false);
     }
   };
 
@@ -469,17 +482,27 @@ export default function AdminInventoryPage() {
     const numBase = Number(basePriceInput);
     const numDiscount =
       discountInput !== '' && !isNaN(Number(discountInput)) ? Number(discountInput) : 0;
-    const finalPricing = calculateSellingPrice(numBase, numDiscount, discountTypeInput);
+    const finalPricing = calculateSellingPrice(
+      numBase,
+      numDiscount,
+      discountTypeInput,
+      discountEnabledInput
+    );
 
     const newSellingPrice = finalPricing.sellingPrice;
     const newComparePrice =
-      finalPricing.comparePrice > finalPricing.sellingPrice
-        ? finalPricing.comparePrice
-        : undefined;
+      finalPricing.discountAmount > 0 ? finalPricing.comparePrice : null;
     const newDiscount = numDiscount > 0 ? numDiscount : null;
     const newDiscountType = numDiscount > 0 ? discountTypeInput : null;
 
-    updateProductPrice(prod.id, newSellingPrice, newComparePrice, newDiscount, newDiscountType);
+    updateProductPrice(
+      prod.id,
+      newSellingPrice,
+      newComparePrice,
+      newDiscount,
+      newDiscountType,
+      discountEnabledInput
+    );
 
     setDbProducts((prev) =>
       prev
@@ -491,6 +514,7 @@ export default function AdminInventoryPage() {
                   originalPrice: newComparePrice,
                   discount: newDiscount,
                   discountType: newDiscountType,
+                  discountEnabled: discountEnabledInput,
                 }
               : p
           )
@@ -502,7 +526,8 @@ export default function AdminInventoryPage() {
       newSellingPrice,
       newComparePrice,
       newDiscount,
-      newDiscountType
+      newDiscountType,
+      discountEnabledInput
     );
     setSavingPriceId(null);
     setEditingPriceId(null);
@@ -510,10 +535,89 @@ export default function AdminInventoryPage() {
     if (res.success) {
       setSavedSuccessId(prod.id);
       setTimeout(() => setSavedSuccessId(null), 1500);
-      showToast(`Price updated for "${prod.name}"`);
+      showToast(
+        !discountEnabledInput && newDiscount
+          ? `Price saved for "${prod.name}" (discount paused at 0% on store)`
+          : `Price updated for "${prod.name}"`
+      );
     } else {
       showToast('Could not persist price change to database', 'error');
     }
+  };
+
+  // Quick 1-click Discount Pause / Resume Toggle
+  const handleQuickToggleDiscount = async (prod: Product, targetEnabled: boolean) => {
+    setTogglingDiscountId(prod.id);
+    const res = await toggleProductDiscountAction(prod.id, targetEnabled);
+    setTogglingDiscountId(null);
+
+    if (res.success && res.product) {
+      const updated = res.product;
+      applyDiscountUpdates([updated]);
+      setDbProducts((prev) =>
+        prev
+          ? prev.map((p) =>
+              p.id === updated.id || p.slug === updated.slug
+                ? {
+                    ...p,
+                    price: updated.price,
+                    originalPrice: updated.originalPrice,
+                    discount: updated.discount,
+                    discountType: (updated.discountType as any) || 'percent',
+                    discountEnabled: updated.discountEnabled,
+                  }
+                : p
+            )
+          : null
+      );
+      showToast(
+        targetEnabled
+          ? `Discount turned ON for "${prod.name}"`
+          : `Discount turned OFF (0% on store) for "${prod.name}"`
+      );
+    } else {
+      showToast(res.error || 'Could not toggle product discount', 'error');
+    }
+  };
+
+  // Bulk Discount Modal Applied Handler
+  const handleBulkDiscountsApplied = (
+    updatedCount: number,
+    updatedProducts: DiscountUpdateSummary[],
+    action: 'pause' | 'resume' | 'clear'
+  ) => {
+    if (updatedProducts.length > 0) {
+      applyDiscountUpdates(updatedProducts);
+      const byId = new Map<string, DiscountUpdateSummary>(
+        updatedProducts.map((u) => [u.id, u])
+      );
+      setDbProducts((prev) =>
+        prev
+          ? prev.map((p) => {
+              const match = byId.get(p.id);
+              if (!match) return p;
+              return {
+                ...p,
+                price: match.price,
+                originalPrice: match.originalPrice,
+                discount: match.discount,
+                discountType: (match.discountType as any) || 'percent',
+                discountEnabled: match.discountEnabled,
+              };
+            })
+          : null
+      );
+    }
+
+    const actionWord =
+      action === 'pause'
+        ? 'paused (set to 0% on store)'
+        : action === 'resume'
+        ? 'resumed'
+        : 'permanently cleared to 0%';
+    showToast(
+      `Discounts ${actionWord} for ${updatedCount} product${updatedCount === 1 ? '' : 's'}. Welcome & Visitor Offer remains active.`
+    );
   };
 
   // Permanent Delete Handler
@@ -573,11 +677,38 @@ export default function AdminInventoryPage() {
         ? !isHidden
         : isHidden;
 
-    return matchesSearch && matchesCategory && matchesVisibility;
+    const discountStats = getProductDiscountStats(effective);
+    const matchesDiscount =
+      discountFilter === 'all'
+        ? true
+        : discountFilter === 'active'
+        ? discountStats.hasConfiguredDiscount && discountStats.discountEnabled
+        : discountFilter === 'paused'
+        ? discountStats.hasConfiguredDiscount && !discountStats.discountEnabled
+        : !discountStats.hasConfiguredDiscount;
+
+    return matchesSearch && matchesCategory && matchesVisibility && matchesDiscount;
   });
+
+  // Effective products list for metrics & bulk modal
+  const effectiveProducts = useMemo(
+    () => activeProducts.map((p) => getEffectiveProduct(p)),
+    [activeProducts, getEffectiveProduct]
+  );
 
   // Metrics
   const totalItems = activeProducts.length;
+  const activeDiscountCount = effectiveProducts.filter((p) => {
+    const s = getProductDiscountStats(p);
+    return s.hasConfiguredDiscount && s.discountEnabled;
+  }).length;
+  const pausedDiscountCount = effectiveProducts.filter((p) => {
+    const s = getProductDiscountStats(p);
+    return s.hasConfiguredDiscount && !s.discountEnabled;
+  }).length;
+  const noDiscountCount = effectiveProducts.filter(
+    (p) => !getProductDiscountStats(p).hasConfiguredDiscount
+  ).length;
   const visibleCount = activeProducts.filter((p) => {
     const eff = getEffectiveProduct(p);
     return eff.isHidden !== undefined ? !eff.isHidden : !p.isHidden;
@@ -630,7 +761,21 @@ export default function AdminInventoryPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex items-center space-x-3 flex-wrap gap-y-2">
+          <button
+            type="button"
+            onClick={() => setIsBulkDiscountOpen(true)}
+            className="px-4 py-2 bg-[#1C1C1C] hover:bg-[#252525] border border-gold/40 hover:border-gold text-gold-light hover:text-gold font-semibold rounded-xs transition-colors flex items-center space-x-2 text-xs shadow-sm cursor-pointer"
+          >
+            <Percent className="w-4 h-4 text-gold" />
+            <span>Manage Discounts</span>
+            {pausedDiscountCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-xs bg-amber-950/80 text-amber-300 border border-amber-500/40 text-[10px] font-mono">
+                {pausedDiscountCount} off
+              </span>
+            )}
+          </button>
+
           <Link
             href="/admin/inventory/new"
             className="px-4 py-2 bg-gold hover:bg-gold-light text-ink font-bold rounded-xs transition-colors flex items-center space-x-2 text-xs shadow-sm cursor-pointer"
@@ -661,6 +806,11 @@ export default function AdminInventoryPage() {
         onCategoryChange={setSelectedCategory}
         visibilityFilter={visibilityFilter}
         onVisibilityChange={setVisibilityFilter}
+        discountFilter={discountFilter}
+        onDiscountFilterChange={setDiscountFilter}
+        activeDiscountCount={activeDiscountCount}
+        pausedDiscountCount={pausedDiscountCount}
+        noDiscountCount={noDiscountCount}
         activeProducts={activeProducts}
         visibleCount={visibleCount}
         hiddenCount={hiddenCount}
@@ -730,6 +880,12 @@ export default function AdminInventoryPage() {
                   onDiscountTypeToggle={() =>
                     setDiscountTypeInput((prev) => (prev === 'percent' ? 'flat' : 'percent'))
                   }
+                  discountEnabledInput={discountEnabledInput}
+                  onDiscountEnabledToggle={() =>
+                    setDiscountEnabledInput((prev) => !prev)
+                  }
+                  onQuickToggleDiscount={handleQuickToggleDiscount}
+                  isTogglingDiscount={togglingDiscountId === prod.id}
                   onSavePrice={handleSavePrice}
                   isSavingPrice={isSavingPrice}
                   isSavedPrice={isSavedPrice}
@@ -753,6 +909,14 @@ export default function AdminInventoryPage() {
         onClose={() => setDeleteModalProduct(null)}
         onConfirmDelete={handleConfirmDelete}
         isDeleting={isDeleting}
+      />
+
+      {/* Bulk Discount & Offer Control Modal */}
+      <BulkDiscountModal
+        isOpen={isBulkDiscountOpen}
+        onClose={() => setIsBulkDiscountOpen(false)}
+        products={effectiveProducts}
+        onApplied={handleBulkDiscountsApplied}
       />
     </div>
   );

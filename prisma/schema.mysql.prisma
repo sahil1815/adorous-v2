@@ -18,6 +18,7 @@ model Product {
   originalPrice       Float?
   discount            Float?            // Discount value (e.g. 14 for 14%, or 200 for flat 200 BDT)
   discountType        String?           @default("percent") // "percent" | "flat"
+  discountEnabled     Boolean           @default(true) // Toggle to pause/resume product-level discount without losing saved value
   description         String?           @db.Text
   complimentaryItem   String?
   featuredImage       String            @db.Text

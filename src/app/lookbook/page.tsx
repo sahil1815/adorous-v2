@@ -44,6 +44,7 @@ export default async function LookbookPage() {
           description: p.description ?? '',
           tagline: p.tagline ?? '',
           originalPrice: p.originalPrice ?? undefined,
+          discountEnabled: p.discountEnabled !== false,
           featuredRank: p.featuredRank ?? 999,
           details: Array.isArray(p.details)
             ? p.details.map((d: any) => (typeof d === 'string' ? d : d.text))

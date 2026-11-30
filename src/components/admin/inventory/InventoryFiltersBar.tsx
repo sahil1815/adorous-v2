@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
-import { Search, Eye, EyeOff, X } from 'lucide-react';
+import { Search, Eye, EyeOff, X, Percent, PauseCircle } from 'lucide-react';
 import { CATEGORIES } from '@/data/catalogue';
 import { Product } from '@/types';
+
+export type DiscountFilterOption = 'all' | 'active' | 'paused' | 'none';
 
 interface InventoryFiltersBarProps {
   searchQuery: string;
@@ -12,6 +14,11 @@ interface InventoryFiltersBarProps {
   onCategoryChange: (cat: string) => void;
   visibilityFilter: 'all' | 'visible' | 'hidden';
   onVisibilityChange: (filter: 'all' | 'visible' | 'hidden') => void;
+  discountFilter: DiscountFilterOption;
+  onDiscountFilterChange: (filter: DiscountFilterOption) => void;
+  activeDiscountCount: number;
+  pausedDiscountCount: number;
+  noDiscountCount: number;
   activeProducts: Product[];
   visibleCount: number;
   hiddenCount: number;
@@ -24,12 +31,20 @@ export default function InventoryFiltersBar({
   onCategoryChange,
   visibilityFilter,
   onVisibilityChange,
+  discountFilter,
+  onDiscountFilterChange,
+  activeDiscountCount,
+  pausedDiscountCount,
+  noDiscountCount,
   activeProducts,
   visibleCount,
   hiddenCount,
 }: InventoryFiltersBarProps) {
   const isFiltered =
-    selectedCategory !== 'all' || visibilityFilter !== 'all' || searchQuery.trim() !== '';
+    selectedCategory !== 'all' ||
+    visibilityFilter !== 'all' ||
+    discountFilter !== 'all' ||
+    searchQuery.trim() !== '';
 
   return (
     <div className="bg-[#171717] border border-white/10 p-5 rounded-xs space-y-4">
@@ -135,6 +150,7 @@ export default function InventoryFiltersBar({
             onClick={() => {
               onCategoryChange('all');
               onVisibilityChange('all');
+              onDiscountFilterChange('all');
               onSearchChange('');
             }}
             className="text-[11px] text-paper/40 hover:text-gold underline transition-colors cursor-pointer"
@@ -142,6 +158,59 @@ export default function InventoryFiltersBar({
             Reset all filters
           </button>
         )}
+      </div>
+
+      {/* Discount Offer Filter Row */}
+      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/5 text-xs">
+        <span className="text-[10px] uppercase font-semibold text-paper/40 tracking-wider mr-1">
+          Discount Offer:
+        </span>
+        <button
+          type="button"
+          onClick={() => onDiscountFilterChange('all')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+            discountFilter === 'all'
+              ? 'bg-paper/20 text-paper border border-white/20 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-paper border border-transparent'
+          }`}
+        >
+          All Offers ({activeProducts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => onDiscountFilterChange('active')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            discountFilter === 'active'
+              ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-emerald-300 border border-transparent'
+          }`}
+        >
+          <Percent className="w-3 h-3 text-emerald-400" />
+          <span>Discount Active ({activeDiscountCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onDiscountFilterChange('paused')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            discountFilter === 'paused'
+              ? 'bg-amber-950/60 text-amber-300 border border-amber-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-amber-300 border border-transparent'
+          }`}
+        >
+          <PauseCircle className="w-3 h-3 text-amber-400" />
+          <span>Offer Paused ({pausedDiscountCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onDiscountFilterChange('none')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+            discountFilter === 'none'
+              ? 'bg-zinc-800 text-zinc-200 border border-white/25 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-paper border border-transparent'
+          }`}
+        >
+          Regular Price ({noDiscountCount})
+        </button>
       </div>
     </div>
   );

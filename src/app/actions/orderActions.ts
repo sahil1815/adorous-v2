@@ -18,6 +18,7 @@ export async function createOrder(orderData: any) {
 
     let authoritativeCompareSubtotal = 0;
     let authoritativeSellingSubtotal = 0;
+    const authoritativeItems: Array<{ sell: number; comparePrice: number; qty: number }> = [];
     let dbProductMap = new Map<string, { id: string; slug?: string; name: string; price: number; originalPrice?: number | null; inStock: boolean; stockQty: number | null; colorways: any[]; hasSetPricing?: boolean; setTiers?: any }>();
 
     if (itemProductIds.length > 0) {
@@ -76,6 +77,7 @@ export async function createOrder(orderData: any) {
 
       authoritativeCompareSubtotal += comparePrice * qty;
       authoritativeSellingSubtotal += sell * qty;
+      authoritativeItems.push({ sell, comparePrice, qty });
     }
 
     const storeDiscountAmount = Math.max(0, authoritativeCompareSubtotal - authoritativeSellingSubtotal);
@@ -98,10 +100,28 @@ export async function createOrder(orderData: any) {
       try {
         const settings = await getWelcomeOfferSettings();
         if (settings.enabled) {
-          const pct = settings.discountPercent || 10;
-          const computedDiscount = Math.round(authoritativeCompareSubtotal * (pct / 100));
-          const maxDisc = settings.maxDiscountAmount || 500;
-          validatedDiscountAmount = Math.min(computedDiscount, maxDisc);
+          if (settings.minOrderAmount && authoritativeSellingSubtotal < settings.minOrderAmount) {
+            validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;
+            validatedDiscountAmount = storeDiscountAmount;
+          } else {
+            const pct = settings.discountPercent || 10;
+            let computedDiscount = 0;
+            for (const item of authoritativeItems) {
+              const targetPrice = Math.round(item.comparePrice * (1 - pct / 100));
+              const effectiveTargetPrice = Math.min(item.sell, targetPrice);
+              if (item.comparePrice > effectiveTargetPrice) {
+                computedDiscount += (item.comparePrice - effectiveTargetPrice) * item.qty;
+              }
+            }
+            computedDiscount = Math.round(computedDiscount);
+            const maxDisc =
+              settings.maxDiscountAmount !== null &&
+              settings.maxDiscountAmount !== undefined &&
+              settings.maxDiscountAmount > 0
+                ? settings.maxDiscountAmount
+                : null;
+            validatedDiscountAmount = maxDisc !== null ? Math.min(computedDiscount, maxDisc) : computedDiscount;
+          }
         } else {
           validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;
           validatedDiscountAmount = storeDiscountAmount;

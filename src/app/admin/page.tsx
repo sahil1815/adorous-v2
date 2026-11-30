@@ -32,6 +32,7 @@ function fromDbProduct(p: any): Product {
     originalPrice: p.originalPrice ? Number(p.originalPrice) : null,
     discount: p.discount !== null && p.discount !== undefined ? Number(p.discount) : null,
     discountType: p.discountType ?? null,
+    discountEnabled: p.discountEnabled !== false,
     stockQty: p.stockQty ?? null,
     inStock: p.inStock ?? true,
     description: p.description || '',

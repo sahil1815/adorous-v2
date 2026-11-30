@@ -234,4 +234,13 @@ body {
   font-weight: 600;
 }
 
+/* Native <dialog> modal scroll containment (prevents background page scrolling) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 

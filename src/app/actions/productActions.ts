@@ -4,8 +4,25 @@ import { prisma } from '@/lib/db';
 import { PRODUCTS } from '@/data/catalogue';
 import { Product, BangleSetTier } from '@/types';
 import { revalidatePath } from 'next/cache';
-import { calculateSellingPrice } from '@/lib/pricing';
+import { calculateSellingPrice, getProductDiscountStats, matchesDiscountRule, DiscountRuleOperator } from '@/lib/pricing';
 import { verifyAdminSession } from '@/lib/adminAuth';
+
+let productDiscountColumnReady = false;
+
+async function ensureProductDiscountColumns(): Promise<void> {
+  if (productDiscountColumnReady || !process.env.DATABASE_URL) return;
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE \`Product\` ADD COLUMN \`discountEnabled\` BOOLEAN NOT NULL DEFAULT true`
+    );
+  } catch {}
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE "Product" ADD COLUMN IF NOT EXISTS "discountEnabled" BOOLEAN NOT NULL DEFAULT true`
+    );
+  } catch {}
+  productDiscountColumnReady = true;
+}
 
 // Helper to normalize colorway inStock flags against overall product stock & deduplicate details and images
 function normalizeProductColorways<T extends { inStock?: boolean; stockQty?: number | null; colorways?: any[]; details?: any[]; galleryImages?: any[] }>(p: T): T {
@@ -65,6 +82,7 @@ function normalizeProductColorways<T extends { inStock?: boolean; stockQty?: num
 
   return {
     ...p,
+    discountEnabled: (p as any).discountEnabled !== false,
     details,
     galleryImages,
     setTiers: Array.isArray(setTiers) ? setTiers : [],
@@ -87,6 +105,7 @@ function toDbShape(product: Product) {
     originalPrice: product.originalPrice ?? null,
     discount: (product as any).discount ?? null,
     discountType: (product as any).discountType ?? 'percent',
+    discountEnabled: (product as any).discountEnabled !== false,
     description: product.description ?? null,
     complimentaryItem: product.complimentaryItem ?? null,
     badge: null,
@@ -295,11 +314,15 @@ export async function createProductAction(productData: Product) {
       };
     }
 
+    const discountEnabled = productData.discountEnabled !== false;
     const pricing = calculateSellingPrice(
       productData.originalPrice || productData.price,
       productData.discount,
-      productData.discountType
+      productData.discountType,
+      discountEnabled
     );
+
+    await ensureProductDiscountColumns();
 
     const created = await prisma.product.create({
       data: {
@@ -310,9 +333,18 @@ export async function createProductAction(productData: Product) {
         categoryLabel: productData.categoryLabel || 'Luxury Accessories',
         tagline: productData.tagline?.trim() || null,
         price: Math.round(pricing.sellingPrice),
-        originalPrice: pricing.discountAmount > 0 ? Math.round(pricing.comparePrice) : (productData.originalPrice ? Math.round(Number(productData.originalPrice)) : null),
-        discount: productData.discount !== undefined && productData.discount !== null ? Math.round(Number(productData.discount)) : null,
+        originalPrice:
+          pricing.discountAmount > 0
+            ? Math.round(pricing.comparePrice)
+            : discountEnabled && !productData.discount && productData.originalPrice && productData.originalPrice > productData.price
+            ? Math.round(Number(productData.originalPrice))
+            : null,
+        discount:
+          productData.discount !== undefined && productData.discount !== null && Number(productData.discount) > 0
+            ? Math.round(Number(productData.discount))
+            : null,
         discountType: productData.discountType || 'percent',
+        discountEnabled,
         description: productData.description?.trim() || null,
         complimentaryItem: productData.complimentaryItem?.trim() || null,
         featuredImage: productData.featuredImage,
@@ -373,15 +405,9 @@ export async function createProductAction(productData: Product) {
       include: { colorways: true, galleryImages: true, details: true, piecesIncluded: true },
     });
 
-    try {
-      revalidatePath(`/${productData.category}/${cleanSlug}`);
-      revalidatePath(`/${productData.category}`);
-      revalidatePath('/shop');
-      revalidatePath('/');
-      revalidatePath('/admin/inventory');
-    } catch (revalErr) {
-      console.warn('Revalidation warning:', revalErr);
-    }
+    revalidateCataloguePaths(new Set([productData.category]), [
+      `/${productData.category}/${cleanSlug}`,
+    ]);
 
     return { success: true, product: toDbShape(created as any) };
   } catch (error: any) {
@@ -398,10 +424,11 @@ export async function updateProductAction(
     category: string;
     categoryLabel: string;
     tagline?: string;
-    price: number;
+    price?: number;
     originalPrice?: number;
     discount?: number | null;
     discountType?: 'percent' | 'flat' | null;
+    discountEnabled?: boolean;
     description?: string;
     complimentaryItem?: string | null;
     featuredImage: string;
@@ -461,11 +488,29 @@ export async function updateProductAction(
       return { success: false, error: `Slug "${cleanSlug}" is already used by another product.` };
     }
 
+    const discountEnabled = productData.discountEnabled !== false;
+    const baseForCalc =
+      productData.originalPrice && productData.originalPrice > (productData.price || 0)
+        ? productData.originalPrice
+        : productData.price || 0;
     const pricing = calculateSellingPrice(
-      productData.originalPrice || productData.price,
+      baseForCalc,
       productData.discount,
-      productData.discountType
+      productData.discountType,
+      discountEnabled
     );
+    const resolvedOriginalPrice =
+      pricing.discountAmount > 0
+        ? Math.round(pricing.comparePrice)
+        : discountEnabled && !productData.discount && productData.originalPrice && productData.originalPrice > (productData.price || 0)
+        ? Math.round(Number(productData.originalPrice))
+        : null;
+    const resolvedDiscountVal =
+      productData.discount !== undefined && productData.discount !== null && Number(productData.discount) > 0
+        ? Math.round(Number(productData.discount))
+        : null;
+
+    await ensureProductDiscountColumns();
 
     const isProdInStock = productData.inStock ?? true;
     const singleOrAllFalse =
@@ -494,9 +539,10 @@ export async function updateProductAction(
           categoryLabel: productData.categoryLabel,
           tagline: productData.tagline?.trim() || null,
           price: Math.round(pricing.sellingPrice),
-          originalPrice: pricing.discountAmount > 0 ? Math.round(pricing.comparePrice) : (productData.originalPrice ? Math.round(Number(productData.originalPrice)) : null),
-          discount: productData.discount !== undefined && productData.discount !== null ? Math.round(Number(productData.discount)) : null,
+          originalPrice: resolvedOriginalPrice,
+          discount: resolvedDiscountVal,
           discountType: productData.discountType || 'percent',
+          discountEnabled,
           description: productData.description?.trim() || null,
           complimentaryItem: productData.complimentaryItem?.trim() || null,
           featuredImage: productData.featuredImage,
@@ -547,9 +593,10 @@ export async function updateProductAction(
           categoryLabel: productData.categoryLabel,
           tagline: productData.tagline?.trim() || null,
           price: Math.round(pricing.sellingPrice),
-          originalPrice: pricing.discountAmount > 0 ? Math.round(pricing.comparePrice) : (productData.originalPrice ? Math.round(Number(productData.originalPrice)) : null),
-          discount: productData.discount !== undefined && productData.discount !== null ? Math.round(Number(productData.discount)) : null,
+          originalPrice: resolvedOriginalPrice,
+          discount: resolvedDiscountVal,
           discountType: productData.discountType || 'percent',
+          discountEnabled,
           description: productData.description?.trim() || null,
           complimentaryItem: productData.complimentaryItem?.trim() || null,
           featuredImage: productData.featuredImage,
@@ -596,15 +643,9 @@ export async function updateProductAction(
       }),
     ]);
 
-    try {
-      revalidatePath(`/${productData.category}/${cleanSlug}`);
-      revalidatePath(`/${productData.category}`);
-      revalidatePath('/shop');
-      revalidatePath('/');
-      revalidatePath('/admin/inventory');
-    } catch (revalErr) {
-      console.warn('Revalidation warning:', revalErr);
-    }
+    revalidateCataloguePaths(new Set([productData.category]), [
+      `/${productData.category}/${cleanSlug}`,
+    ]);
 
     return { success: true };
   } catch (error: any) {
@@ -759,7 +800,8 @@ export async function updateProductPriceAction(
   price: number,
   originalPrice?: number | null,
   discount?: number | null,
-  discountType?: 'percent' | 'flat' | string | null
+  discountType?: 'percent' | 'flat' | string | null,
+  discountEnabled?: boolean
 ) {
   const session = await verifyAdminSession();
   if (!session) {
@@ -768,6 +810,8 @@ export async function updateProductPriceAction(
 
   try {
     if (!process.env.DATABASE_URL) return { success: true };
+    await ensureProductDiscountColumns();
+
     const existing = await prisma.product.findFirst({
       where: {
         OR: [
@@ -779,28 +823,35 @@ export async function updateProductPriceAction(
 
     if (!existing) return { success: false, error: 'Product not found' };
 
+    const finalDiscountEnabled = discountEnabled !== undefined ? Boolean(discountEnabled) : true;
     let finalPrice = Math.round(Number(price));
     let finalOriginalPrice: number | null = originalPrice !== undefined && originalPrice !== null ? Math.round(Number(originalPrice)) : null;
-    let finalDiscount: number | null = discount !== undefined && discount !== null ? Math.round(Number(discount)) : null;
+    let finalDiscount: number | null = discount !== undefined && discount !== null && Number(discount) > 0 ? Math.round(Number(discount)) : null;
     let finalDiscountType: string | null = (discountType as string) || (finalDiscount ? 'percent' : null);
 
     // If caller passed 4 args with (id, basePrice, discount, discountType):
     if (typeof discount === 'string' && (discount === 'percent' || discount === 'flat')) {
-      const calc = calculateSellingPrice(price, originalPrice, discount as any);
+      const calc = calculateSellingPrice(price, originalPrice, discount as any, finalDiscountEnabled);
       finalPrice = calc.sellingPrice;
       finalOriginalPrice = calc.discountAmount > 0 ? calc.comparePrice : null;
-      finalDiscount = originalPrice ? Math.round(Number(originalPrice)) : null;
+      finalDiscount = originalPrice && Number(originalPrice) > 0 ? Math.round(Number(originalPrice)) : null;
       finalDiscountType = discount;
     } else if (finalDiscount !== null && finalDiscount > 0) {
       // If caller passed discount, calculate selling and compare price
       const base = finalOriginalPrice && finalOriginalPrice > finalPrice ? finalOriginalPrice : finalPrice;
-      const calc = calculateSellingPrice(base, finalDiscount, (finalDiscountType as any) || 'percent');
+      const calc = calculateSellingPrice(base, finalDiscount, (finalDiscountType as any) || 'percent', finalDiscountEnabled);
       finalPrice = calc.sellingPrice;
       finalOriginalPrice = calc.discountAmount > 0 ? calc.comparePrice : null;
     } else if (finalOriginalPrice && finalOriginalPrice > finalPrice) {
       // If originalPrice exists without discount, calculate discount percentage
       finalDiscount = Math.round(((finalOriginalPrice - finalPrice) / finalOriginalPrice) * 100);
       finalDiscountType = 'percent';
+      if (!finalDiscountEnabled) {
+        finalPrice = finalOriginalPrice;
+        finalOriginalPrice = null;
+      }
+    } else if (!finalDiscountEnabled) {
+      finalOriginalPrice = null;
     }
 
     await prisma.product.update({
@@ -810,12 +861,17 @@ export async function updateProductPriceAction(
         originalPrice: finalOriginalPrice ? Math.round(finalOriginalPrice) : null,
         discount: finalDiscount !== null ? Math.round(finalDiscount) : null,
         discountType: finalDiscountType,
+        discountEnabled: finalDiscountEnabled,
       },
     });
 
     try {
       revalidatePath('/admin/inventory');
       revalidatePath('/shop');
+      revalidatePath('/');
+      revalidatePath('/pricing');
+      revalidatePath('/lookbook');
+      revalidatePath('/collections');
       revalidatePath(`/${existing.category}`);
       revalidatePath(`/${existing.category}/${existing.slug}`);
     } catch {}
@@ -824,6 +880,279 @@ export async function updateProductPriceAction(
   } catch (error: any) {
     console.error('[updateProductPriceAction] Error:', error);
     return { success: false, error: error?.message || 'Failed to update price' };
+  }
+}
+
+export interface DiscountUpdateSummary {
+  id: string;
+  slug: string;
+  price: number;
+  originalPrice: number | null;
+  discount: number | null;
+  discountType: string | null;
+  discountEnabled: boolean;
+}
+
+function revalidateCataloguePaths(categories: Set<string>, paths: string[]) {
+  try {
+    revalidatePath('/admin/inventory');
+    revalidatePath('/shop');
+    revalidatePath('/');
+    revalidatePath('/pricing');
+    revalidatePath('/lookbook');
+    revalidatePath('/collections');
+    for (const cat of categories) {
+      if (cat) revalidatePath(`/${cat}`);
+    }
+    for (const p of paths) {
+      if (p) revalidatePath(p);
+    }
+  } catch {}
+}
+
+export async function toggleProductDiscountAction(
+  productIdOrSlug: string,
+  discountEnabled: boolean
+): Promise<{ success: boolean; product?: DiscountUpdateSummary; error?: string }> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
+  try {
+    if (!process.env.DATABASE_URL) {
+      return { success: false, error: 'No DATABASE_URL configured' };
+    }
+    await ensureProductDiscountColumns();
+
+    const existing = await prisma.product.findFirst({
+      where: {
+        OR: [
+          { id: productIdOrSlug },
+          { slug: productIdOrSlug.trim().toLowerCase() },
+        ],
+      },
+    });
+
+    if (!existing) return { success: false, error: 'Product not found' };
+
+    const stats = getProductDiscountStats(existing as any);
+    if (!stats.hasConfiguredDiscount || !stats.resolvedDiscountValue) {
+      return {
+        success: false,
+        error: 'This product does not have a discount value configured yet.',
+      };
+    }
+
+    const calc = calculateSellingPrice(
+      stats.basePrice,
+      stats.resolvedDiscountValue,
+      stats.resolvedDiscountType,
+      discountEnabled
+    );
+
+    const nextPrice = Math.round(calc.sellingPrice);
+    const nextOriginalPrice = calc.discountAmount > 0 ? Math.round(calc.comparePrice) : null;
+
+    await prisma.product.update({
+      where: { id: existing.id },
+      data: {
+        price: nextPrice,
+        originalPrice: nextOriginalPrice,
+        discount: stats.resolvedDiscountValue,
+        discountType: stats.resolvedDiscountType,
+        discountEnabled,
+      },
+    });
+
+    revalidateCataloguePaths(new Set([existing.category]), [
+      `/${existing.category}/${existing.slug}`,
+    ]);
+
+    return {
+      success: true,
+      product: {
+        id: existing.id,
+        slug: existing.slug,
+        price: nextPrice,
+        originalPrice: nextOriginalPrice,
+        discount: stats.resolvedDiscountValue,
+        discountType: stats.resolvedDiscountType,
+        discountEnabled,
+      },
+    };
+  } catch (error: any) {
+    console.error('[toggleProductDiscountAction] Error:', error);
+    return { success: false, error: error?.message || 'Failed to toggle discount' };
+  }
+}
+
+export interface BulkDiscountUpdateInput {
+  action: 'pause' | 'resume' | 'clear';
+  operator?: DiscountRuleOperator;
+  thresholdPercent?: number;
+  category?: string;
+  productIds?: string[];
+}
+
+export async function bulkUpdateProductDiscountsAction(
+  input: BulkDiscountUpdateInput
+): Promise<{
+  success: boolean;
+  updatedCount?: number;
+  updatedProducts?: DiscountUpdateSummary[];
+  error?: string;
+}> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
+  try {
+    if (!process.env.DATABASE_URL) {
+      return { success: false, error: 'No DATABASE_URL configured' };
+    }
+    await ensureProductDiscountColumns();
+
+    const whereClause: any = {};
+    if (Array.isArray(input.productIds) && input.productIds.length > 0) {
+      whereClause.id = { in: input.productIds };
+    } else if (input.category && input.category !== 'all') {
+      whereClause.category = input.category;
+    }
+
+    const candidates = await prisma.product.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        slug: true,
+        category: true,
+        price: true,
+        originalPrice: true,
+        discount: true,
+        discountType: true,
+        discountEnabled: true,
+      },
+    });
+
+    const operator: DiscountRuleOperator = input.operator || 'all';
+    const threshold = Math.max(0, Math.min(100, Number(input.thresholdPercent ?? 20)));
+    const explicitIds = Array.isArray(input.productIds) && input.productIds.length > 0;
+
+    const updates: Array<{
+      id: string;
+      slug: string;
+      category: string;
+      price: number;
+      originalPrice: number | null;
+      discount: number | null;
+      discountType: string | null;
+      discountEnabled: boolean;
+    }> = [];
+
+    for (const p of candidates) {
+      const stats = getProductDiscountStats(p as any);
+
+      if (!explicitIds) {
+        const matchesRule = matchesDiscountRule(
+          stats.effectiveDiscountPercent,
+          stats.hasConfiguredDiscount,
+          operator,
+          threshold
+        );
+        if (!matchesRule) continue;
+        if (input.action === 'pause' && !stats.discountEnabled) continue;
+        if (input.action === 'resume' && stats.discountEnabled) continue;
+      } else {
+        if (input.action !== 'clear' && (!stats.hasConfiguredDiscount || !stats.resolvedDiscountValue)) {
+          continue;
+        }
+        if (input.action === 'clear' && !stats.hasConfiguredDiscount) continue;
+      }
+
+      if (input.action === 'pause') {
+        if (!stats.hasConfiguredDiscount || !stats.resolvedDiscountValue) continue;
+        updates.push({
+          id: p.id,
+          slug: p.slug,
+          category: p.category,
+          price: stats.basePrice,
+          originalPrice: null,
+          discount: stats.resolvedDiscountValue,
+          discountType: stats.resolvedDiscountType,
+          discountEnabled: false,
+        });
+      } else if (input.action === 'resume') {
+        if (!stats.hasConfiguredDiscount || !stats.resolvedDiscountValue) continue;
+        const calc = calculateSellingPrice(
+          stats.basePrice,
+          stats.resolvedDiscountValue,
+          stats.resolvedDiscountType,
+          true
+        );
+        updates.push({
+          id: p.id,
+          slug: p.slug,
+          category: p.category,
+          price: Math.round(calc.sellingPrice),
+          originalPrice: calc.discountAmount > 0 ? Math.round(calc.comparePrice) : null,
+          discount: stats.resolvedDiscountValue,
+          discountType: stats.resolvedDiscountType,
+          discountEnabled: true,
+        });
+      } else if (input.action === 'clear') {
+        updates.push({
+          id: p.id,
+          slug: p.slug,
+          category: p.category,
+          price: stats.basePrice,
+          originalPrice: null,
+          discount: null,
+          discountType: 'percent',
+          discountEnabled: true,
+        });
+      }
+    }
+
+    if (updates.length === 0) {
+      return { success: true, updatedCount: 0, updatedProducts: [] };
+    }
+
+    await prisma.$transaction(
+      updates.map((u) =>
+        prisma.product.update({
+          where: { id: u.id },
+          data: {
+            price: u.price,
+            originalPrice: u.originalPrice,
+            discount: u.discount,
+            discountType: u.discountType,
+            discountEnabled: u.discountEnabled,
+          },
+        })
+      )
+    );
+
+    const categories = new Set<string>(updates.map((u) => u.category));
+    const slugPaths = updates.map((u) => `/${u.category}/${u.slug}`);
+    revalidateCataloguePaths(categories, slugPaths);
+
+    return {
+      success: true,
+      updatedCount: updates.length,
+      updatedProducts: updates.map((u) => ({
+        id: u.id,
+        slug: u.slug,
+        price: u.price,
+        originalPrice: u.originalPrice,
+        discount: u.discount,
+        discountType: u.discountType,
+        discountEnabled: u.discountEnabled,
+      })),
+    };
+  } catch (error: any) {
+    console.error('[bulkUpdateProductDiscountsAction] Error:', error);
+    return { success: false, error: error?.message || 'Failed to run bulk discount update' };
   }
 }
 
@@ -971,6 +1300,7 @@ export async function duplicateProductAction(productIdOrSlug: string) {
         originalPrice: original.originalPrice,
         discount: (original as any).discount,
         discountType: (original as any).discountType,
+        discountEnabled: (original as any).discountEnabled !== false,
         description: original.description,
         complimentaryItem: original.complimentaryItem,
         featuredImage: original.featuredImage,
@@ -1029,6 +1359,7 @@ export interface SyncedCartProduct {
   originalPrice: number | null;
   discount: number | null;
   discountType: string | null;
+  discountEnabled: boolean;
   inStock: boolean;
   stockQty: number | null;
   featuredImage: string;
@@ -1073,6 +1404,7 @@ export async function syncCartProductsAction(
           originalPrice: p.originalPrice !== null && p.originalPrice !== undefined ? Math.round(Number(p.originalPrice)) : null,
           discount: p.discount !== null && p.discount !== undefined ? Math.round(Number(p.discount)) : null,
           discountType: p.discountType || 'percent',
+          discountEnabled: (p as any).discountEnabled !== false,
           inStock: isOverallInStock,
           stockQty: p.stockQty,
           featuredImage: p.featuredImage || '',
@@ -1102,6 +1434,7 @@ export async function syncCartProductsAction(
         originalPrice: p.originalPrice ? Math.round(Number(p.originalPrice)) : null,
         discount: p.discount ? Math.round(Number(p.discount)) : null,
         discountType: p.discountType || 'percent',
+        discountEnabled: (p as any).discountEnabled !== false,
         inStock: isOverallInStock,
         stockQty: (p as any).stockQty ?? null,
         featuredImage: p.featuredImage || '',

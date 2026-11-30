@@ -846,7 +846,7 @@ export default function CheckoutPage() {
                   const discountedLineTotal = discountedUnitPrice * item.quantity;
                   const hasDiscount = baseLineTotal > discountedLineTotal;
                   const discountPct = hasDiscount
-                    ? (!useNvo && (item.product as any).discount && (item.product as any).discountType === 'percent'
+                    ? (!useNvo && (item.product as any).discountEnabled !== false && (item.product as any).discount && (item.product as any).discountType === 'percent'
                         ? Math.round(Number((item.product as any).discount))
                         : Math.round(((baseLineTotal - discountedLineTotal) / baseLineTotal) * 100))
                     : 0;

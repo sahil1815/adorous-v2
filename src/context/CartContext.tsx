@@ -144,6 +144,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             originalPrice: prodLookup.originalPrice,
             discount: prodLookup.discount,
             discountType: (prodLookup.discountType as any) || 'percent',
+            discountEnabled: prodLookup.discountEnabled !== false,
             inStock: prodLookup.inStock,
             stockQty: prodLookup.stockQty,
             featuredImage: prodLookup.featuredImage || updatedProduct.featuredImage,

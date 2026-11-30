@@ -68,6 +68,7 @@ export default async function CollectionLandingPage({ params }: CollectionPagePr
     description: p.description ?? '',
     tagline: p.tagline ?? '',
     originalPrice: p.originalPrice ?? undefined,
+    discountEnabled: (p as any).discountEnabled !== false,
     featuredRank: p.featuredRank ?? 999,
     details: p.details.map((d: any) => (typeof d === 'string' ? d : d.text)),
     piecesIncluded: p.piecesIncluded.map((pi: any) => (typeof pi === 'string' ? pi : pi.text)),

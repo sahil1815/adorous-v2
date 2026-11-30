@@ -16,10 +16,12 @@ import {
   Save,
   Trash2,
   Loader2,
+  PauseCircle,
+  PlayCircle,
 } from 'lucide-react';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/formatPrice';
-import { calculateSellingPrice } from '@/lib/pricing';
+import { calculateSellingPrice, getProductDiscountStats } from '@/lib/pricing';
 
 interface StockState {
   qty: number;
@@ -49,6 +51,10 @@ interface InventoryProductCardProps {
   onDiscountChange: (val: string) => void;
   discountTypeInput: 'percent' | 'flat';
   onDiscountTypeToggle: () => void;
+  discountEnabledInput: boolean;
+  onDiscountEnabledToggle: () => void;
+  onQuickToggleDiscount: (prod: Product, enabled: boolean) => void;
+  isTogglingDiscount: boolean;
   onSavePrice: (prod: Product) => void;
   isSavingPrice: boolean;
   isSavedPrice: boolean;
@@ -79,6 +85,10 @@ export default function InventoryProductCard({
   onDiscountChange,
   discountTypeInput,
   onDiscountTypeToggle,
+  discountEnabledInput,
+  onDiscountEnabledToggle,
+  onQuickToggleDiscount,
+  isTogglingDiscount,
   onSavePrice,
   isSavingPrice,
   isSavedPrice,
@@ -191,7 +201,8 @@ export default function InventoryProductCard({
                 const inlinePricing = calculateSellingPrice(
                   basePriceInput,
                   discountInput,
-                  discountTypeInput
+                  discountTypeInput,
+                  discountEnabledInput
                 );
                 return (
                   <div className="flex items-center space-x-2 bg-[#222222] p-1.5 rounded-xs border border-gold/40 flex-wrap gap-y-1">
@@ -226,12 +237,27 @@ export default function InventoryProductCard({
                       >
                         {discountTypeInput === 'percent' ? '%' : '৳'}
                       </button>
+                      <button
+                        type="button"
+                        onClick={onDiscountEnabledToggle}
+                        title={discountEnabledInput ? 'Click to pause discount' : 'Click to turn discount on'}
+                        className={`px-1.5 py-0.5 border text-[10px] font-semibold rounded-xs cursor-pointer transition-colors ${
+                          discountEnabledInput
+                            ? 'bg-emerald-950/70 border-emerald-600/50 text-emerald-300'
+                            : 'bg-amber-950/70 border-amber-500/50 text-amber-300'
+                        }`}
+                      >
+                        {discountEnabledInput ? 'ON' : 'OFF'}
+                      </button>
                     </div>
                     <div className="text-[10px] text-paper/70 font-mono flex items-center gap-1">
                       <span>=</span>
                       <span className="text-gold font-semibold">
                         ৳{formatPrice(inlinePricing.sellingPrice)}
                       </span>
+                      {inlinePricing.isPaused && (
+                        <span className="text-amber-300/90 text-[9px]">(Paused)</span>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -252,33 +278,81 @@ export default function InventoryProductCard({
                 );
               })()
             ) : (
-              <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-sm text-gold tabular-nums tracking-tight">
-                  ৳{formatPrice(effectiveProduct.price)}
-                </span>
-                {effectiveProduct.originalPrice &&
-                  effectiveProduct.originalPrice > effectiveProduct.price && (
-                    <>
-                      <span className="text-xs text-zinc-400 line-through tabular-nums font-semibold">
-                        ৳{formatPrice(effectiveProduct.originalPrice)}
-                      </span>
-                      {effectiveProduct.discount && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-xs bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-bold font-mono">
-                          {effectiveProduct.discountType === 'flat'
-                            ? `৳${effectiveProduct.discount} OFF`
-                            : `${effectiveProduct.discount}% OFF`}
-                        </span>
+              (() => {
+                const discountStats = getProductDiscountStats(effectiveProduct);
+                return (
+                  <div className="flex items-center space-x-2 flex-wrap gap-y-1">
+                    <span className="font-extrabold text-sm text-gold tabular-nums tracking-tight">
+                      ৳{formatPrice(effectiveProduct.price)}
+                    </span>
+                    {discountStats.hasConfiguredDiscount && discountStats.discountEnabled &&
+                      effectiveProduct.originalPrice &&
+                      effectiveProduct.originalPrice > effectiveProduct.price && (
+                        <>
+                          <span className="text-xs text-zinc-400 line-through tabular-nums font-semibold">
+                            ৳{formatPrice(effectiveProduct.originalPrice)}
+                          </span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded-xs bg-emerald-950/60 text-emerald-300 border border-emerald-800/40 font-bold font-mono">
+                            {discountStats.resolvedDiscountType === 'flat' && discountStats.resolvedDiscountValue
+                              ? `৳${discountStats.resolvedDiscountValue} OFF`
+                              : `${discountStats.effectiveDiscountPercent}% OFF`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onQuickToggleDiscount(product, false)}
+                            disabled={isTogglingDiscount}
+                            title="Pause discount (show regular full price without erasing discount)"
+                            className="text-[10px] px-1.5 py-0.5 rounded-xs bg-[#222222] hover:bg-amber-950/50 border border-white/15 hover:border-amber-500/50 text-paper/70 hover:text-amber-300 transition-colors inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            {isTogglingDiscount ? (
+                              <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                            ) : (
+                              <PauseCircle className="w-2.5 h-2.5" />
+                            )}
+                            <span>Turn Off</span>
+                          </button>
+                        </>
                       )}
-                    </>
-                  )}
-                <button
-                  type="button"
-                  onClick={() => onStartEditPrice(product)}
-                  className="text-[10px] text-paper/40 hover:text-gold transition-colors underline underline-offset-2 ml-1 cursor-pointer"
-                >
-                  {isSavedPrice ? '✓ Saved' : 'Edit Price'}
-                </button>
-              </div>
+
+                    {discountStats.hasConfiguredDiscount && !discountStats.discountEnabled && (
+                      <>
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-xs bg-amber-950/60 text-amber-300 border border-amber-600/40 font-semibold font-mono inline-flex items-center gap-1">
+                          <PauseCircle className="w-2.5 h-2.5" />
+                          <span>
+                            Offer Off (
+                            {discountStats.resolvedDiscountType === 'flat' && discountStats.resolvedDiscountValue
+                              ? `৳${discountStats.resolvedDiscountValue}`
+                              : `${discountStats.effectiveDiscountPercent}%`}{' '}
+                            saved)
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onQuickToggleDiscount(product, true)}
+                          disabled={isTogglingDiscount}
+                          title="Resume saved discount on storefront"
+                          className="text-[10px] px-1.5 py-0.5 rounded-xs bg-emerald-950/60 hover:bg-emerald-900/70 border border-emerald-600/50 text-emerald-300 transition-colors inline-flex items-center gap-1 font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {isTogglingDiscount ? (
+                            <Loader2 className="w-2.5 h-2.5 animate-spin" />
+                          ) : (
+                            <PlayCircle className="w-2.5 h-2.5" />
+                          )}
+                          <span>Turn On</span>
+                        </button>
+                      </>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onStartEditPrice(product)}
+                      className="text-[10px] text-paper/40 hover:text-gold transition-colors underline underline-offset-2 ml-1 cursor-pointer"
+                    >
+                      {isSavedPrice ? '✓ Saved' : 'Edit Price'}
+                    </button>
+                  </div>
+                );
+              })()
             )}
 
             <span className="text-white/20">•</span>

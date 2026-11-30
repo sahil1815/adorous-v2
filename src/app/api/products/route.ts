@@ -36,6 +36,7 @@ export async function GET(req: Request) {
       price: Math.round(Number(p.price)),
       originalPrice: p.originalPrice ? Math.round(Number(p.originalPrice)) : null,
       discount: p.discount !== undefined && p.discount !== null ? Math.round(Number(p.discount)) : null,
+      discountEnabled: (p as any).discountEnabled !== false,
     }));
 
     return NextResponse.json(

@@ -10,10 +10,21 @@ export interface ProductOverride {
   isNewDrop?: boolean;
   isBestseller?: boolean;
   price?: number;
-  originalPrice?: number;
-  discount?: number;
+  originalPrice?: number | null;
+  discount?: number | null;
   discountType?: 'percent' | 'flat';
+  discountEnabled?: boolean;
   isHidden?: boolean;
+}
+
+export interface DiscountSyncItem {
+  id: string;
+  slug: string;
+  price: number;
+  originalPrice: number | null;
+  discount: number | null;
+  discountType: string | null;
+  discountEnabled: boolean;
 }
 
 interface InventoryContextType {
@@ -29,10 +40,12 @@ interface InventoryContextType {
   updateProductPrice: (
     productId: string,
     price: number,
-    originalPrice?: number,
+    originalPrice?: number | null,
     discount?: number | null,
-    discountType?: 'percent' | 'flat' | null
+    discountType?: 'percent' | 'flat' | null,
+    discountEnabled?: boolean
   ) => void;
+  applyDiscountUpdates: (updates: DiscountSyncItem[]) => void;
   updateProductVisibility: (productId: string, isHidden: boolean) => void;
   resetInventoryOverrides: () => void;
   getEffectiveProduct: (product: Product) => Product;
@@ -55,6 +68,7 @@ function fromDbProduct(p: any): Product {
     originalPrice: p.originalPrice ? Math.round(Number(p.originalPrice)) : null,
     discount: p.discount ? Math.round(Number(p.discount)) : null,
     discountType: p.discountType || 'percent',
+    discountEnabled: p.discountEnabled !== false,
     stockQty: p.stockQty ?? null,
     inStock: p.inStock ?? true,
     isNewDrop: p.isNewDrop ?? false,
@@ -174,6 +188,17 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateProduct = (updatedProd: Product) => {
+    if (overrides[updatedProd.id]) {
+      const nextOverrides = { ...overrides };
+      const cleaned = { ...nextOverrides[updatedProd.id] };
+      delete cleaned.price;
+      delete cleaned.originalPrice;
+      delete cleaned.discount;
+      delete cleaned.discountType;
+      delete cleaned.discountEnabled;
+      nextOverrides[updatedProd.id] = cleaned;
+      saveOverrides(nextOverrides);
+    }
     if (customProducts.some((p) => p.id === updatedProd.id)) {
       const updated = customProducts.map((p) => (p.id === updatedProd.id ? updatedProd : p));
       saveCustomProducts(updated);
@@ -240,9 +265,10 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
   const updateProductPrice = (
     productId: string,
     price: number,
-    originalPrice?: number,
+    originalPrice?: number | null,
     discount?: number | null,
-    discountType?: 'percent' | 'flat' | null
+    discountType?: 'percent' | 'flat' | null,
+    discountEnabled?: boolean
   ) => {
     const current = overrides[productId] || { stockStatus: 'in_stock' };
     saveOverrides({
@@ -250,10 +276,74 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       [productId]: {
         ...current,
         price: Math.round(price),
-        originalPrice: originalPrice !== undefined && originalPrice !== null ? Math.round(originalPrice) : undefined,
-        discount: discount !== undefined && discount !== null ? Math.round(Number(discount)) : undefined,
+        originalPrice: originalPrice !== undefined && originalPrice !== null ? Math.round(originalPrice) : null,
+        discount: discount !== undefined && discount !== null ? Math.round(Number(discount)) : null,
         discountType: discountType || 'percent',
+        discountEnabled: discountEnabled !== undefined ? discountEnabled : current.discountEnabled,
       },
+    });
+  };
+
+  const applyDiscountUpdates = (updates: DiscountSyncItem[]) => {
+    if (!updates || updates.length === 0) return;
+    const byId = new Map<string, DiscountSyncItem>();
+    const bySlug = new Map<string, DiscountSyncItem>();
+    updates.forEach((u) => {
+      byId.set(u.id, u);
+      if (u.slug) bySlug.set(u.slug, u);
+    });
+
+    // Clear stale price overrides so authoritative DB values take precedence
+    const nextOverrides = { ...overrides };
+    let overridesChanged = false;
+    for (const u of updates) {
+      if (nextOverrides[u.id]) {
+        const cleaned = { ...nextOverrides[u.id] };
+        delete cleaned.price;
+        delete cleaned.originalPrice;
+        delete cleaned.discount;
+        delete cleaned.discountType;
+        delete cleaned.discountEnabled;
+        nextOverrides[u.id] = cleaned;
+        overridesChanged = true;
+      }
+    }
+    if (overridesChanged) {
+      saveOverrides(nextOverrides);
+    }
+
+    if (customProducts.length > 0) {
+      let customChanged = false;
+      const updatedCustom = customProducts.map((p) => {
+        const match = byId.get(p.id) || bySlug.get(p.slug);
+        if (!match) return p;
+        customChanged = true;
+        return {
+          ...p,
+          price: match.price,
+          originalPrice: match.originalPrice,
+          discount: match.discount,
+          discountType: (match.discountType as any) || 'percent',
+          discountEnabled: match.discountEnabled,
+        };
+      });
+      if (customChanged) saveCustomProducts(updatedCustom);
+    }
+
+    setDbProducts((prev) => {
+      if (!prev) return prev;
+      return prev.map((p) => {
+        const match = byId.get(p.id) || bySlug.get(p.slug);
+        if (!match) return p;
+        return {
+          ...p,
+          price: match.price,
+          originalPrice: match.originalPrice,
+          discount: match.discount,
+          discountType: (match.discountType as any) || 'percent',
+          discountEnabled: match.discountEnabled,
+        };
+      });
     });
   };
 
@@ -307,6 +397,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         originalPrice: override.originalPrice !== undefined ? override.originalPrice : product.originalPrice,
         discount: override.discount !== undefined ? override.discount : product.discount,
         discountType: override.discountType !== undefined ? override.discountType : product.discountType,
+        discountEnabled: override.discountEnabled !== undefined ? override.discountEnabled : (product.discountEnabled !== false),
         isNewDrop: override.isNewDrop !== undefined ? override.isNewDrop : product.isNewDrop,
         isBestseller: override.isBestseller !== undefined ? override.isBestseller : product.isBestseller,
         inStock: override.stockStatus !== 'sold_out',
@@ -411,6 +502,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         updateProductStock,
         updateProductBadges,
         updateProductPrice,
+        applyDiscountUpdates,
         updateProductVisibility,
         resetInventoryOverrides,
         getEffectiveProduct,

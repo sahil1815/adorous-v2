@@ -6,11 +6,13 @@ import Image from 'next/image';
 import { X, Trash2, ShoppingBag, ArrowRight, Heart, Sparkles, Check } from 'lucide-react';
 import { useWishlist } from '@/context/WishlistContext';
 import { useCart } from '@/context/CartContext';
+import { useInventory } from '@/context/InventoryContext';
 import { formatPrice } from '@/lib/formatPrice';
 
 export default function WishlistDrawer() {
   const { wishlist, isWishlistOpen, closeWishlist, removeFromWishlist, clearWishlist } = useWishlist();
   const { addToCart, openCart } = useCart();
+  const { allProducts, getEffectiveProduct } = useInventory();
   const [addedItemIds, setAddedItemIds] = React.useState<string[]>([]);
 
   // Close on Escape key
@@ -114,7 +116,11 @@ export default function WishlistDrawer() {
             ) : (
               /* Wishlist Items List */
               <div className="space-y-4">
-                {wishlist.map((product) => {
+                {wishlist.map((savedProduct) => {
+                  const liveMatch = allProducts.find(
+                    (p) => p.id === savedProduct.id || p.slug === savedProduct.slug
+                  ) || savedProduct;
+                  const product = getEffectiveProduct ? getEffectiveProduct(liveMatch) : liveMatch;
                   const isAdded = addedItemIds.includes(product.id);
                   return (
                     <div
