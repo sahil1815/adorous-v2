@@ -13,10 +13,10 @@ Disallow: /admin
 Disallow: /admin/*
 Disallow: /checkout
 Disallow: /order-success/
+Disallow: /preview/
+Disallow: /preview/*
 Disallow: /promo/
 Disallow: /promo/*
-Disallow: /collections/
-Disallow: /collections/*
 
 Content-Signal: search=yes, ai-train=no
 

@@ -358,7 +358,7 @@ export default function InventoryProductCard({
             <span className="text-white/20">•</span>
 
             <Link
-              href={`/${product.category}/${product.slug}`}
+              href={product.isHidden ? `/preview/${product.category}/${product.slug}` : `/${product.category}/${product.slug}`}
               target="_blank"
               className="text-[11px] text-gold-light/60 hover:text-gold hover:underline flex items-center gap-1"
             >

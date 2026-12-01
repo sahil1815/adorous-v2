@@ -18,6 +18,10 @@ interface CategoryPageProps {
 
 export const revalidate = 300;
 
+export function generateStaticParams() {
+  return CATEGORIES.map((c) => ({ category: c.slug }));
+}
+
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { category } = await params;
   const cat = CATEGORIES.find((c) => c.slug === category);
@@ -39,7 +43,6 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
   return {
     title: pageTitle,
     description,
-    keywords: [cat.name, 'Adorous Fashion', 'boutique jewelry', 'accessories Bangladesh', 'Cash on delivery BD'],
     alternates: {
       canonical: `https://adorousfashion.store/${cat.slug}`,
     },
@@ -55,7 +58,7 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
           alt: `${cat.name} Collection Still Life`,
         },
       ],
-      locale: 'en_US',
+      locale: 'en_BD',
       type: 'website',
     },
     twitter: {

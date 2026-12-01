@@ -16,7 +16,7 @@ export const metadata: Metadata = {
       'Comprehensive sizing chart for traditional South Asian Churi bangles, rigid Hasli collars, and bridal chokers. Measure hand knuckle circumference accurately.',
     url: 'https://adorousfashion.store/size-fit',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

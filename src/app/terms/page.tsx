@@ -5,16 +5,18 @@ import { ShieldCheck, Truck, RotateCcw, MessageCircle, FileText } from 'lucide-r
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
-  description: 'Terms of service, sales policy, 7-Day Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
+  description:
+    'Terms of service, Cash on Delivery sales agreement, 7-Day Doorstep Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/terms',
   },
   openGraph: {
     title: 'Terms of Service | Adorous Fashion',
-    description: 'Terms of service, sales policy, 7-Day Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
+    description:
+      'Terms of service, Cash on Delivery sales agreement, 7-Day Doorstep Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
     url: 'https://adorousfashion.store/terms',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

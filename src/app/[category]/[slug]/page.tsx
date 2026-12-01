@@ -1,22 +1,42 @@
-import React, { Suspense, cache } from 'react';
+import React, { cache } from 'react';
 import { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { cookies } from 'next/headers';
-import { decrypt } from '@/lib/session';
-import { getAllProducts, getProductBySlug } from '@/app/actions/productActions';
+import { getProductBySlug } from '@/app/actions/productActions';
 import { prisma } from '@/lib/db';
 import { PRODUCTS } from '@/data/catalogue';
 import { Product, ProductCategory } from '@/types';
 import ProductDetailClient from '@/components/pdp/ProductDetailClient';
-import ClientProductDetailResolver from '@/components/pdp/ClientProductDetailResolver';
 import { getTrustPolicyRecord } from '@/app/actions/trustPolicyActions';
 import { resolveTrustPolicy } from '@/lib/trustPolicies';
-import { EyeOff } from 'lucide-react';
+import { getSeededProductReviews } from '@/data/reviews';
 
 const getCachedProductBySlug = cache(getProductBySlug);
 
 export const dynamicParams = true;
 export const revalidate = 300;
+
+export async function generateStaticParams() {
+  try {
+    if (process.env.DATABASE_URL) {
+      const dbProducts = await prisma.product.findMany({
+        where: { isHidden: false },
+        select: { category: true, slug: true },
+      });
+      if (dbProducts && dbProducts.length > 0) {
+        return dbProducts.map((p) => ({
+          category: p.category,
+          slug: p.slug,
+        }));
+      }
+    }
+  } catch (error) {
+    console.warn('[generateStaticParams] DB query failed, falling back to static catalogue:', error);
+  }
+  return PRODUCTS.filter((p) => !p.isHidden).map((p) => ({
+    category: p.category,
+    slug: p.slug,
+  }));
+}
 
 interface ProductPageProps {
   params: Promise<{
@@ -26,7 +46,7 @@ interface ProductPageProps {
 }
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const { category, slug } = await params;
+  const { slug } = await params;
   const product = await getCachedProductBySlug(slug);
 
   if (!product) {
@@ -35,7 +55,8 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
   const pageTitle = product.name;
   const ogTitle = `${product.name} | Adorous Fashion`;
-  const description = `${product.tagline}. Boutique artisan jewelry and accessories. Cash on Delivery across Bangladesh. Price: ৳${product.price}.`;
+  const cleanTagline = product.tagline ? `${product.tagline.trim().replace(/\.$/, '')}. ` : '';
+  const description = `${cleanTagline}Boutique jewelry & accessories in Bangladesh with Cash on Delivery. Price: ৳${Math.round(product.price)}.`;
 
   let featuredImg = product.featuredImage.startsWith('http')
     ? product.featuredImage
@@ -47,7 +68,6 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   return {
     title: pageTitle,
     description,
-    keywords: [...(product.seoKeywords ? product.seoKeywords.split(',') : []), 'Adorous Fashion', 'Bangladesh boutique', 'Cash on Delivery BD'],
     alternates: {
       canonical: `https://adorousfashion.store/${product.category}/${product.slug}`,
     },
@@ -69,7 +89,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
           alt: `${product.name} Still Life Photography`,
         },
       ],
-      locale: 'en_US',
+      locale: 'en_BD',
       type: 'website',
     },
     twitter: {
@@ -94,25 +114,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
   if (category.toLowerCase() === 'umbrellas') {
     redirect(`/more/${slug}`);
   }
-  let productDb = await getCachedProductBySlug(slug, false);
-  let isPreviewForAdmin = false;
+  const productDb = await getCachedProductBySlug(slug, false);
 
-  if (!productDb) {
-    try {
-      const cookieStore = await cookies();
-      const sessionToken = cookieStore.get('adorous_admin_session')?.value;
-      if (sessionToken) {
-        const session = await decrypt(sessionToken);
-        if (session) {
-          productDb = await getCachedProductBySlug(slug, true);
-          if (productDb) {
-            isPreviewForAdmin = true;
-          }
-        }
-      }
-    } catch {}
-  }
-  
   if (productDb && (productDb.slug !== slug || productDb.category.toLowerCase() !== category.toLowerCase())) {
     redirect(`/${productDb.category}/${productDb.slug}`);
   }
@@ -124,7 +127,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       (category.toLowerCase() === 'umbrellas' && productDb.category.toLowerCase() === 'more'));
 
   if (!productDb || !categoryMatches) {
-    return <ClientProductDetailResolver category={category} slug={slug} />;
+    notFound();
   }
   
   const product = {
@@ -186,12 +189,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
     pairsWellWith = PRODUCTS.filter((p) => p.category !== product.category && p.id !== product.id).slice(0, 4);
   }
 
-  // Dynamic stock and expiration calculation
+  // Dynamic stock, expiration, and review aggregation calculation
   const isInStock = (product.inStock ?? true) && (product.stockQty === null || product.stockQty === undefined || product.stockQty > 0);
   const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  const productReviews = getSeededProductReviews({ id: product.id, slug: product.slug });
+  const reviewCount = productReviews.length;
+  const avgRating = reviewCount > 0
+    ? Number((productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
+    : 0;
 
   // JSON-LD structured data for Google Rich Results
-  const jsonLd = {
+  const jsonLd: Record<string, any> = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
@@ -202,6 +210,32 @@ export default async function ProductPage({ params }: ProductPageProps) {
       '@type': 'Brand',
       name: 'Adorous Fashion',
     },
+    ...(reviewCount > 0
+      ? {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: avgRating,
+            reviewCount,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: productReviews.slice(0, 5).map((r) => ({
+            '@type': 'Review',
+            author: {
+              '@type': 'Person',
+              name: r.customerName,
+            },
+            datePublished: r.createdAt.split('T')[0],
+            reviewBody: r.comment,
+            reviewRating: {
+              '@type': 'Rating',
+              ratingValue: r.rating,
+              bestRating: 5,
+              worstRating: 1,
+            },
+          })),
+        }
+      : {}),
     offers: {
       '@type': 'Offer',
       url: `https://adorousfashion.store/${product.category}/${product.slug}`,
@@ -289,21 +323,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      {isPreviewForAdmin && (
-        <div className="bg-amber-950/90 border-b border-amber-500/40 text-amber-200 text-xs py-2.5 px-4 text-center font-medium flex items-center justify-center gap-2 sticky top-0 z-50 backdrop-blur-xs shadow-md">
-          <EyeOff className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>
-            <strong>Atelier Admin Preview:</strong> This piece is currently <span className="underline decoration-amber-400">hidden from customers</span> on the live storefront.
-          </span>
-        </div>
-      )}
-      <Suspense fallback={<div className="min-h-screen bg-paper flex items-center justify-center text-xs text-text-muted">Loading product...</div>}>
-        <ProductDetailClient
-          product={product}
-          pairsWellWith={pairsWellWith}
-          trustPolicy={resolvedTrustPolicy}
-        />
-      </Suspense>
+      <ProductDetailClient
+        product={product}
+        pairsWellWith={pairsWellWith}
+        trustPolicy={resolvedTrustPolicy}
+      />
     </>
   );
 }

@@ -49,10 +49,31 @@ const VALID_CATEGORIES = new Set([
   'collections',
 ]);
 
-const VALID_PREFIXES = new Set(['admin', 'account', 'api', '.well-known', '_next']);
+const VALID_PREFIXES = new Set(['admin', 'preview', 'account', 'api', '.well-known', '_next']);
 
 export default async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+
+  // 0. Domain Canonicalization: 301 redirect secondary host (www) to canonical non-www host
+  const canonicalSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://adorousfashion.store').replace(/\/$/, '');
+  let canonicalHost = 'adorousfashion.store';
+  try {
+    canonicalHost = new URL(canonicalSiteUrl).hostname.toLowerCase();
+  } catch {}
+  const incomingHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || req.nextUrl.hostname || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
+
+  if (
+    incomingHost &&
+    incomingHost !== canonicalHost &&
+    (incomingHost === `www.${canonicalHost}` || `www.${incomingHost}` === canonicalHost)
+  ) {
+    const redirectUrl = new URL(`${path}${req.nextUrl.search}`, canonicalSiteUrl);
+    return NextResponse.redirect(redirectUrl, req.method === 'GET' || req.method === 'HEAD' ? 301 : 308);
+  }
 
   // 1. Return empty JS for any cached Vercel analytics requests (prevents 404 in logs)
   if (path.startsWith('/_vercel/')) {
@@ -157,13 +178,14 @@ export default async function proxy(req: NextRequest) {
     }
   }
 
-  // 5. Admin Route Protection
+  // 5. Admin & Preview Route Protection
   const isAdminApi = path.startsWith('/api/admin');
+  const isPreviewPage = path.startsWith('/preview');
   const isAdminPage =
     protectedRoutes.some((route) => path.startsWith(route)) &&
     !publicRoutes.some((route) => path.startsWith(route));
 
-  if (isAdminApi || isAdminPage) {
+  if (isAdminApi || isAdminPage || isPreviewPage) {
     const sessionCookie = req.cookies.get('adorous_admin_session')?.value;
     const session = await decrypt(sessionCookie);
 
@@ -180,7 +202,9 @@ export default async function proxy(req: NextRequest) {
 
   // 6. Default response with RFC 8288 Link headers for machine discoverability
   const response = NextResponse.next();
-  if (!path.startsWith('/admin') && !path.startsWith('/api/admin')) {
+  if (isPreviewPage) {
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  } else if (!path.startsWith('/admin') && !path.startsWith('/api/admin')) {
     response.headers.set(
       'Link',
       '</llms.txt>; rel="describedby"; type="text/plain", </llms-full.txt>; rel="describedby"; type="text/plain", </?format=markdown>; rel="alternate"; type="text/markdown"'

@@ -7,15 +7,14 @@ import { ShieldCheck, Sparkles, Truck, Heart, ArrowRight, MessageCircle, Gem, Co
 export const metadata: Metadata = {
   title: 'Our Story & Vision',
   description:
-    'Discover the philosophy of Adorous Fashion. Curated South Asian boutique jewelry, velvet churi stacks, and artisanal accessories captured exclusively in high-end still-life photography.',
-  keywords: ['Adorous Fashion', 'boutique jewelry Bangladesh', 'still life jewelry photography', 'velvet churi craft'],
+    'Discover Adorous Fashion in Rajshahi: handcrafted South Asian bridal jewelry, velvet churi bangles, and artisanal accessories across Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/about',
   },
   openGraph: {
     title: 'Our Story & Vision | Adorous Fashion',
     description:
-      'Discover the philosophy of Adorous Fashion. Curated South Asian boutique jewelry, velvet churi stacks, and artisanal accessories captured exclusively in high-end still-life photography.',
+      'Discover Adorous Fashion in Rajshahi: handcrafted South Asian bridal jewelry, velvet churi bangles, and artisanal accessories across Bangladesh.',
     url: 'https://adorousfashion.store/about',
     siteName: 'Adorous Fashion',
     images: [
@@ -26,7 +25,7 @@ export const metadata: Metadata = {
         alt: 'Adorous Still Life Philosophy on Limestone Plinth',
       },
     ],
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
   twitter: {

@@ -46,24 +46,15 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://adorousfashion.store'),
   title: {
-    default: "Adorous Fashion — Boutique Accessories & Fashion Jewelry | Bangladesh",
+    default: "Adorous Fashion — Boutique Jewelry & Churi | Bangladesh",
     template: "%s | Adorous Fashion",
   },
   description: "Curated boutique jewelry sets, velvet churi bangles, luxury bags, and fashion accessories. Cash on Delivery across all 64 districts in Bangladesh.",
-  keywords: [
-    "Adorous Fashion",
-    "boutique jewelry Bangladesh",
-    "churi set price in bangladesh",
-    "bridal jewelry Bangladesh",
-    "ladies handbag Bangladesh",
-    "jhumka earrings online BD",
-    "fashion accessories Bangladesh"
-  ],
   alternates: {
     canonical: 'https://adorousfashion.store',
   },
   openGraph: {
-    title: "Adorous Fashion — Boutique Accessories & Fashion Jewelry",
+    title: "Adorous Fashion — Boutique Jewelry & Churi | Bangladesh",
     description: "Curated boutique jewelry sets, churi bangles, and luxury bags. Cash on Delivery across Bangladesh.",
     url: "https://adorousfashion.store",
     siteName: "Adorous Fashion",
@@ -75,7 +66,7 @@ export const metadata: Metadata = {
         alt: "Adorous Fashion Still Life Collection",
       },
     ],
-    locale: "en_US",
+    locale: "en_BD",
     type: "website",
   },
   twitter: {

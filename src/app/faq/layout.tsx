@@ -3,17 +3,17 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Frequently Asked Questions',
   description:
-    'Answers to common questions regarding nationwide Cash on Delivery, delivery fees, 7-day doorstep exchange, 6-month guarantee, and churi sizing by Adorous Fashion.',
+    'Answers on Cash on Delivery, shipping fees, 7-day doorstep exchange, 6-month guarantee, and churi bangle sizing across Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/faq',
   },
   openGraph: {
     title: 'Frequently Asked Questions | Adorous Fashion',
     description:
-      'Answers to common questions regarding nationwide Cash on Delivery, delivery fees, 7-day doorstep exchange, 6-month guarantee, and churi sizing by Adorous Fashion.',
+      'Answers on Cash on Delivery, shipping fees, 7-day doorstep exchange, 6-month guarantee, and churi bangle sizing across Bangladesh.',
     url: 'https://adorousfashion.store/faq',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

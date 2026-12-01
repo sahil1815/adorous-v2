@@ -138,7 +138,7 @@ export const ROOT_JSON_LD = {
         },
         'query-input': 'required name=search_term_string',
       },
-      inLanguage: 'en-US',
+      inLanguage: 'en-BD',
     },
     {
       '@type': 'WebPage',
@@ -152,7 +152,7 @@ export const ROOT_JSON_LD = {
       about: {
         '@id': 'https://adorousfashion.store/#organization',
       },
-      inLanguage: 'en-US',
+      inLanguage: 'en-BD',
     },
     {
       '@type': 'ItemList',

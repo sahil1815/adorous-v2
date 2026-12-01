@@ -5,16 +5,18 @@ import { Lock, ShieldCheck, Mail, Phone } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
-  description: 'Privacy policy and customer data protection standards for Adorous Fashion Bangladesh.',
+  description:
+    'Read Adorous Fashion privacy policy and customer data protection standards for Cash on Delivery orders and accounts across Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/privacy',
   },
   openGraph: {
     title: 'Privacy Policy | Adorous Fashion',
-    description: 'Privacy policy and customer data protection standards for Adorous Fashion Bangladesh.',
+    description:
+      'Read Adorous Fashion privacy policy and customer data protection standards for Cash on Delivery orders and accounts across Bangladesh.',
     url: 'https://adorousfashion.store/privacy',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

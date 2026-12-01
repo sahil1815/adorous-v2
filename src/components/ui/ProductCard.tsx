@@ -11,6 +11,7 @@ import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
 import { useInventory } from '@/context/InventoryContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { isProductOutOfStock, isColorwayOutOfStock, isProductLowStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 
 interface ProductCardProps {
   product: Product;
@@ -120,7 +121,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
         scroll={true}
         className="relative block aspect-[4/5] bg-stone overflow-hidden active:opacity-90 active:scale-[0.99] transition-all"
       >
-        {displayImage.startsWith('data:') ? (
+        {!canUseNextImage(displayImage) ? (
           <img
             src={displayImage}
             alt={product.name}
@@ -260,13 +261,15 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           </div>
 
           {/* Title */}
-          <Link
-            href={productHref}
-            scroll={true}
-            className="block mt-1 font-medium text-xs sm:text-sm text-ink group-hover:text-gold-deep transition-colors line-clamp-1"
-          >
-            {product.name}
-          </Link>
+          <h3 className="mt-1 font-medium text-xs sm:text-sm text-ink group-hover:text-gold-deep transition-colors line-clamp-1">
+            <Link
+              href={productHref}
+              scroll={true}
+              className="block"
+            >
+              {product.name}
+            </Link>
+          </h3>
         </div>
 
         {/* Price, Swatches, and Mobile Quick Add */}

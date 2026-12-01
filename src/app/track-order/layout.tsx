@@ -3,17 +3,17 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Track Your Parcel',
   description:
-    'Track your Adorous Fashion Cash on Delivery (COD) order in real time. Enter your Order ID or phone number to see fulfillment, packaging, and courier transit updates.',
+    'Track your Adorous Fashion Cash on Delivery order in real time using your Order ID or phone number for live courier updates in Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/track-order',
   },
   openGraph: {
     title: 'Track Your Parcel | Adorous Fashion',
     description:
-      'Track your Adorous Fashion Cash on Delivery (COD) order in real time. Enter your Order ID or phone number to see fulfillment, packaging, and courier transit updates.',
+      'Track your Adorous Fashion Cash on Delivery order in real time using your Order ID or phone number for live courier updates in Bangladesh.',
     url: 'https://adorousfashion.store/track-order',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

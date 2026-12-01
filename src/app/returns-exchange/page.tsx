@@ -4,16 +4,16 @@ import Link from 'next/link';
 import { RotateCcw, ShieldCheck, Check, Clock, AlertCircle, MessageCircle, Sparkles } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: '7-Day Doorstep Exchange & 6-Month Guarantee',
+  title: '7-Day Exchange & 6-Month Guarantee',
   description:
-    'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on all artisan jewelry and Churi bangles.',
+    'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on artisan jewelry and churi.',
   alternates: {
     canonical: 'https://adorousfashion.store/returns-exchange',
   },
   openGraph: {
-    title: '7-Day Doorstep Exchange & 6-Month Guarantee | Adorous Fashion',
+    title: '7-Day Exchange & 6-Month Guarantee | Adorous Fashion',
     description:
-      'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on all artisan jewelry and Churi bangles.',
+      'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on artisan jewelry and churi.',
     url: 'https://adorousfashion.store/returns-exchange',
     siteName: 'Adorous Fashion',
     images: [
@@ -24,12 +24,12 @@ export const metadata: Metadata = {
         alt: 'Adorous Fashion 7-Day Exchange & 6-Month Guarantee Policy',
       },
     ],
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: '7-Day Doorstep Exchange & 6-Month Guarantee | Adorous Fashion',
+    title: '7-Day Exchange & 6-Month Guarantee | Adorous Fashion',
     description:
       'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on all artisan jewelry.',
     images: ['/images/hero/hero-still-life.jpg'],

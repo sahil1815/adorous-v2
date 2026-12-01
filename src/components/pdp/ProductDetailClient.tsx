@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { Product, Colorway, BangleSetTier } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
@@ -17,6 +17,7 @@ import { renderFormattedText } from '@/lib/formatText';
 import { formatPrice } from '@/lib/formatPrice';
 import { getProductPieceInfo } from '@/lib/productPieces';
 import { isProductOutOfStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import { event as trackFbEvent } from '@/lib/fpixel';
 import { trackViewItem } from '@/lib/gtag';
 import {
@@ -57,7 +58,6 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
     return trustPolicy || resolveTrustPolicy(product);
   }, [trustPolicy, product]);
   const router = useRouter();
-  const searchParams = useSearchParams();
   const { addItem, addMultipleItems, closeCart, openCart, totalItems } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { isOfferActive, discountPercent, calculateDiscount, settings } = useNewVisitorOffer();
@@ -94,11 +94,8 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
 
   const isSaved = isInWishlist(product.id);
 
-  // Colorway state with URL synchronization
-  const initialColorParam = searchParams.get('colour');
-  const matchedInitialColor = product.colorways.find(
-    (c) => c.id.toLowerCase() === initialColorParam?.toLowerCase()
-  ) || (product.featuredImage
+  // Colorway state (synced with ?colour= query param on mount without suspending SSG)
+  const matchedInitialColor = (product.featuredImage
     ? product.colorways.find((c) => c.image && (c.image === product.featuredImage || product.featuredImage.includes(c.image) || c.image.includes(product.featuredImage)))
     : undefined
   ) || product.colorways[0];
@@ -179,8 +176,30 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   });
   const [mixErrorMessage, setMixErrorMessage] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string>(
-    (initialColorParam ? (matchedInitialColor?.image || product.featuredImage) : (product.featuredImage || matchedInitialColor?.image)) || ''
+    (product.featuredImage || matchedInitialColor?.image) || ''
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const colourParam = new URLSearchParams(window.location.search).get('colour');
+    if (!colourParam) return;
+    const matched = product.colorways.find(
+      (c) => c.id.toLowerCase() === colourParam.toLowerCase()
+    );
+    if (matched) {
+      setSelectedColor(matched);
+      if (matched.image) {
+        setActiveImage(matched.image);
+      }
+      setColorQuantities(() => {
+        const next: Record<string, number> = {};
+        (product.colorways || []).forEach((c) => {
+          next[c.id] = c.id === matched.id ? 1 : 0;
+        });
+        return next;
+      });
+    }
+  }, [product.colorways]);
   const [isSizingModalOpen, setIsSizingModalOpen] = useState(false);
   const [isAddedAnimation, setIsAddedAnimation] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -682,7 +701,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                     }`}
                     aria-label={`View image ${idx + 1}`}
                   >
-                    {img.startsWith('data:') || img.startsWith('http') ? (
+                    {!canUseNextImage(img) ? (
                       <img
                         src={img}
                         alt={`${product.name} thumbnail ${idx + 1}`}
@@ -693,6 +712,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                         src={img}
                         alt={`${product.name} thumbnail ${idx + 1}`}
                         fill
+                        sizes="84px"
                         className="object-cover object-center"
                       />
                     )}
@@ -793,7 +813,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                             : 'transform 260ms cubic-bezier(0.2, 0.9, 0.3, 1)',
                         }}
                       >
-                        {img.startsWith('data:') || img.startsWith('http') ? (
+                        {!canUseNextImage(img) ? (
                           <img
                             src={img}
                             alt={`${product.name} - View ${idx + 1}`}
@@ -816,7 +836,8 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                             fill
                             priority={idx === 0 || idx === currentIndex}
                             sizes="(max-width: 1024px) 100vw, 55vw"
-                            onLoadingComplete={({ naturalWidth, naturalHeight }) => {
+                            onLoad={(e) => {
+                              const { naturalWidth, naturalHeight } = e.currentTarget;
                               if (naturalWidth && naturalHeight) {
                                 setImageAspectRatios((prev) => ({
                                   ...prev,
@@ -1014,7 +1035,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                     aria-label={`View image ${idx + 1}`}
                     aria-current={currentIndex === idx ? 'true' : undefined}
                   >
-                    {img.startsWith('data:') || img.startsWith('http') ? (
+                    {!canUseNextImage(img) ? (
                       <img
                         src={img}
                         alt={`${product.name} thumbnail ${idx + 1}`}
@@ -1778,11 +1799,11 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                   <div className="mt-8 border border-line p-4 bg-paper space-y-3 rounded-lg">
                     <div className="flex items-center space-x-2 text-ink">
                       <Box className="w-4 h-4 text-gold-deep" />
-                      <h3 className="font-serif text-sm font-semibold uppercase tracking-wider">
+                      <h2 className="font-serif text-sm font-semibold uppercase tracking-wider">
                         {product.name.includes('5-Piece')
                           ? "What's in Your Package (5-Piece Box Suite):"
                           : `What's in Your Package${pieceInfo.badgeLabel ? ` (${pieceInfo.badgeLabel})` : ''}:`}
-                      </h3>
+                      </h2>
                     </div>
                     <ul className="space-y-1.5 text-xs text-ink/90 divide-y divide-line/40">
                       {product.piecesIncluded?.map((piece, i) => (

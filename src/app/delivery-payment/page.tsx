@@ -17,7 +17,7 @@ export const metadata: Metadata = {
       'Complete guide to Cash on Delivery (COD), shipping charges, and delivery timelines across all 64 districts of Bangladesh by Adorous Fashion.',
     url: 'https://adorousfashion.store/delivery-payment',
     siteName: 'Adorous Fashion',
-    locale: 'en_US',
+    locale: 'en_BD',
     type: 'website',
   },
 };

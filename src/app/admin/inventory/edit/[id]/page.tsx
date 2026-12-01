@@ -580,7 +580,7 @@ export default function EditProductPage() {
           </Link>
 
           <Link
-            href={`/${category}/${slug}`}
+            href={isHidden ? `/preview/${category}/${slug}` : `/${category}/${slug}`}
             target="_blank"
             className="px-3 py-1.5 bg-[#1C1C1C] hover:bg-[#252525] border border-white/10 text-paper/70 hover:text-paper rounded-xs text-xs transition-colors flex items-center space-x-1.5"
             title="Preview live product page"

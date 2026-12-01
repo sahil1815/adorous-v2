@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
       description: settings.pageDescription,
       url: 'https://adorousfashion.store/lookbook',
       siteName: 'Adorous Fashion',
-      locale: 'en_US',
+      locale: 'en_BD',
       type: 'website',
     },
   };

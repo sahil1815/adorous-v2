@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { CATEGORIES, COLOR_FILTER_SWATCHES } from '@/data/catalogue';
 import { useInventory } from '@/context/InventoryContext';
 import { useOrders } from '@/context/OrdersContext';
@@ -31,8 +30,6 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
   const { getOrdering } = useProductOrdering();
   const { orders } = useOrders();
   const { reviews } = useReviews();
-  const searchParams = useSearchParams();
-  const filterParam = searchParams.get('filter');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [curatedFilter, setCuratedFilter] = useState<'all' | 'new-arrivals' | 'bestsellers'>('all');
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -41,14 +38,20 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
   useEffect(() => {
-    if (filterParam === 'new-arrivals') {
-      setCuratedFilter('new-arrivals');
-    } else if (filterParam === 'bestsellers') {
-      setCuratedFilter('bestsellers');
-    } else {
-      setCuratedFilter('all');
-    }
-  }, [filterParam]);
+    const syncFilterFromUrl = () => {
+      const filterParam = new URLSearchParams(window.location.search).get('filter');
+      if (filterParam === 'new-arrivals') {
+        setCuratedFilter('new-arrivals');
+      } else if (filterParam === 'bestsellers') {
+        setCuratedFilter('bestsellers');
+      } else {
+        setCuratedFilter('all');
+      }
+    };
+    syncFilterFromUrl();
+    window.addEventListener('popstate', syncFilterFromUrl);
+    return () => window.removeEventListener('popstate', syncFilterFromUrl);
+  }, []);
 
   // Base products: prioritize live InventoryContext if loaded, fallback to server-rendered initialProducts
   const activeProducts = (allProducts.length > 0 ? allProducts : initialProducts).filter((p) => !p.isHidden);
@@ -404,7 +407,7 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
       <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-12 w-full min-w-0">
         {filteredProducts.length === 0 ? (
           <div className="text-center py-20 border border-dashed border-line bg-sand/30 rounded-xs">
-            <h3 className="font-serif text-2xl text-ink">No accessories found</h3>
+            <h2 className="font-serif text-2xl text-ink">No accessories found</h2>
             <p className="text-xs text-text-muted mt-2">Try clearing search terms or selecting a different tone.</p>
             <button
               onClick={resetFilters}
@@ -414,11 +417,14 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 w-full min-w-0">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <section aria-label="Full boutique catalogue">
+            <h2 className="sr-only">All Boutique Products</h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 w-full min-w-0">
+              {filteredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
         )}
 
         {/* Bottom Editorial Assistance */}
@@ -427,9 +433,9 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
             <span className="text-[11px] font-semibold text-gold-ink tracking-wider uppercase">
               Styling & Order Concierge
             </span>
-            <h3 className="text-xl sm:text-2xl font-serif text-ink">
+            <h2 className="text-xl sm:text-2xl font-serif text-ink">
               Looking for a matching set or custom sizing?
-            </h3>
+            </h2>
             <p className="text-xs text-text-muted max-w-xl">
               Our Atelier stylists are available daily on WhatsApp to help select matching pieces for weddings, Eid celebrations, or gift hampers.
             </p>

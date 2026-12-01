@@ -10,6 +10,7 @@ import { useOrders } from '@/context/OrdersContext';
 import { useReviews, isReviewForProduct } from '@/context/ReviewsContext';
 import ProductCard from '@/components/ui/ProductCard';
 import { isProductOutOfStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import { ChevronDown, Truck, MessageCircle } from 'lucide-react';
 
 interface CategoryPageClientProps {
@@ -203,7 +204,7 @@ export default function CategoryPageClient({
             {/* Editorial Still-Life Thumbnail Showcase */}
             <div className="lg:col-span-5 relative">
               <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-[4/3] rounded-[2px] overflow-hidden border border-line shadow-sm bg-stone">
-                {categoryImage.startsWith('data:') || categoryImage.startsWith('http') ? (
+                {!canUseNextImage(categoryImage) ? (
                   <img
                     src={categoryImage}
                     alt={`${categoryName} Still Life`}
@@ -312,7 +313,7 @@ export default function CategoryPageClient({
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
         {filteredProducts.length === 0 ? (
           <div className="text-center py-20 border border-dashed border-line bg-sand/30 rounded-xs">
-            <h3 className="font-serif text-2xl text-ink">No designs match your filter</h3>
+            <h2 className="font-serif text-2xl text-ink">No designs match your filter</h2>
             <p className="text-xs text-text-muted mt-2">Try clearing your color tone selection or in-stock toggle.</p>
             <button
               onClick={() => {
@@ -325,11 +326,14 @@ export default function CategoryPageClient({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
-            {filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
+          <section aria-label={`${categoryName} catalogue`}>
+            <h2 className="sr-only">{categoryName} Products</h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+              {filteredProducts.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
         )}
 
 
@@ -339,9 +343,9 @@ export default function CategoryPageClient({
             <span className="text-[11px] font-semibold text-gold-ink tracking-wider uppercase">
               Personal Style Consultation
             </span>
-            <h3 className="text-xl sm:text-2xl font-serif text-ink">
+            <h2 className="text-xl sm:text-2xl font-serif text-ink">
               Need help pairing {categoryName.toLowerCase()} with your saree or lehenga?
-            </h3>
+            </h2>
             <p className="text-xs text-text-muted max-w-xl">
               Send your fabric photos directly to our Adorous Fashion on WhatsApp. Our stylist will send live video swatches and custom matching recommendations.
             </p>
