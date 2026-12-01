@@ -170,7 +170,7 @@ export default function CartDrawer() {
                         </h5>
                         {isItemOos && (
                           <span className="inline-block mt-0.5 px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider bg-red-100 text-red-700 border border-red-200 rounded-xs">
-                            Out of Stock
+                            SOLD OUT
                           </span>
                         )}
                       </div>
@@ -374,7 +374,7 @@ export default function CartDrawer() {
             {hasOutOfStockItems && (
               <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xs flex items-center gap-2 font-medium">
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                <span>Your bag contains out of stock items. Please remove them to proceed.</span>
+                <span>Your bag contains SOLD OUT items. Please remove them to proceed.</span>
               </div>
             )}
 
@@ -385,7 +385,7 @@ export default function CartDrawer() {
                   disabled
                   className="w-full flex items-center justify-center space-x-2 py-3 bg-stone-200 text-stone-500 font-semibold text-xs tracking-wider uppercase rounded-[2px] cursor-not-allowed shadow-none"
                 >
-                  <span>Cannot Checkout (Items Out of Stock)</span>
+                  <span>Cannot Checkout (Items SOLD OUT)</span>
                 </button>
               ) : (
                 <Link

@@ -234,7 +234,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                             </span>
                             {outOfStock && (
                               <span className="text-[9px] font-bold text-[#9E2A2B] uppercase tracking-wider block">
-                                · Out of Stock
+                                · SOLD OUT
                               </span>
                             )}
                           </div>
@@ -258,7 +258,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                         )}
                         {outOfStock && (
                           <span className="text-[9px] font-bold text-[#9E2A2B] uppercase tracking-wider block mt-0.5">
-                            Sold Out
+                            SOLD OUT
                           </span>
                         )}
                       </div>

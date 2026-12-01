@@ -743,7 +743,7 @@ export default function EditProductPage() {
             {stockQty === 0 && (
               <div className="flex items-center space-x-1.5 text-[11px] text-red-400">
                 <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Stock is 0 — product will be marked as Out of Stock on the storefront</span>
+                <span>Stock is 0 — product will be marked as SOLD OUT on the storefront</span>
               </div>
             )}
           </div>

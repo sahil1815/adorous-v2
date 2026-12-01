@@ -990,7 +990,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                 )}
                 <span className="text-line">|</span>
                 {isOutOfStock ? (
-                  <span className="text-[#9E2A2B] font-semibold">Out of Stock</span>
+                  <span className="text-[#9E2A2B] font-semibold">SOLD OUT</span>
                 ) : (
                   <span className="text-emerald-700 font-medium">In Stock</span>
                 )}
@@ -1662,7 +1662,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                     className="flex-1 h-12 bg-[#F0EDE8] border border-line text-ink/40 font-semibold text-xs tracking-wider uppercase rounded-[3px] flex items-center justify-center space-x-2 cursor-not-allowed opacity-80"
                   >
                     <ShoppingBag className="w-4 h-4 shrink-0 text-ink/40" />
-                    <span>Out of Stock</span>
+                    <span>SOLD OUT</span>
                   </button>
                 ) : (
                   <button
@@ -1927,7 +1927,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                 ) : isOutOfStock ? (
                   <>
                     <Zap className="w-3.5 h-3.5 shrink-0 opacity-60 text-ink-deep" />
-                    <span className="truncate">Sold Out</span>
+                    <span className="truncate">SOLD OUT</span>
                   </>
                 ) : (
                   <>
@@ -1956,7 +1956,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                 ) : isOutOfStock ? (
                   <>
                     <ShoppingBag className="w-3.5 h-3.5 shrink-0 opacity-60 text-paper/60" />
-                    <span className="truncate">Out of Stock</span>
+                    <span className="truncate">SOLD OUT</span>
                   </>
                 ) : (
                   <>

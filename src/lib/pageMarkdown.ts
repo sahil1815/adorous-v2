@@ -19,7 +19,7 @@ export function getPageMarkdown(path: string): string | null {
         const price = Math.round(p.price);
         const originalPrice = p.originalPrice ? Math.round(p.originalPrice) : null;
         const discount = originalPrice && originalPrice > price ? ` (Original: ৳${originalPrice})` : '';
-        const stock = p.inStock ? 'In Stock' : 'Out of Stock';
+        const stock = p.inStock ? 'In Stock' : 'SOLD OUT';
         return `${idx + 1}. **[${p.name}](${directUrl})** — ৳${price} BDT${discount} [${stock}]
    - Category: ${p.categoryLabel || p.category}
    - Tagline: ${p.tagline || 'Boutique South Asian luxury piece'}`;

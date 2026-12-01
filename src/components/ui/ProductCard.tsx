@@ -139,7 +139,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
         <div className="absolute top-2.5 left-2.5 flex flex-col items-start gap-1.5 z-10 pointer-events-none">
           {isAllOutOfStock ? (
             <span className="bg-ink/92 text-paper text-[9px] sm:text-[10px] tracking-[0.14em] uppercase px-2.5 py-0.5 font-bold shadow-xs border border-white/15 backdrop-blur-xs">
-              Out of Stock
+              SOLD OUT
             </span>
           ) : isCurrentColorOutOfStock ? (
             <span className="bg-ink/92 text-paper text-[9px] sm:text-[10px] tracking-[0.14em] uppercase px-2.5 py-0.5 font-bold shadow-xs border border-white/15 backdrop-blur-xs">
@@ -180,7 +180,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
             <div className="px-3.5 py-1.5 sm:px-4 sm:py-2 bg-paper/95 backdrop-blur-md border border-line/90 text-ink shadow-[0_4px_18px_rgba(0,0,0,0.08)] flex items-center gap-2 rounded-xs transition-transform duration-300 group-hover:scale-105">
               <span className="w-1.5 h-1.5 rounded-full bg-[#9E2A2B] shrink-0 animate-pulse" />
               <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.18em] uppercase text-ink select-none">
-                {isAllOutOfStock ? 'Out of Stock' : 'Colour Sold Out'}
+                {isAllOutOfStock ? 'SOLD OUT' : 'Colour Sold Out'}
               </span>
             </div>
           </div>
@@ -210,7 +210,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           {isCurrentColorOutOfStock ? (
             <div className="w-full py-2.5 bg-paper/95 border border-line text-text-muted text-[11px] font-semibold tracking-wider uppercase backdrop-blur-sm flex items-center justify-center space-x-1.5 shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#9E2A2B]" />
-              <span>{isAllOutOfStock ? 'Out of Stock' : 'Colour Sold Out'} · View Piece</span>
+              <span>{isAllOutOfStock ? 'SOLD OUT' : 'Colour Sold Out'} · View Piece</span>
             </div>
           ) : (
             <button
@@ -245,7 +245,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
             {isCurrentColorOutOfStock ? (
               <span className="shrink-0 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#9E2A2B] uppercase flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#9E2A2B]" />
-                {isAllOutOfStock ? 'Out of Stock' : 'Sold Out'}
+                SOLD OUT
               </span>
             ) : isLowStock ? (
               <span className="shrink-0 text-[9px] font-semibold tracking-[0.1em] text-amber-700 uppercase">
@@ -308,8 +308,8 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
                         : 'border-black/20 hover:scale-110'
                     } ${isSwatchOutOfStock ? 'opacity-55' : ''}`}
                     style={{ backgroundColor: c.hex }}
-                    title={isSwatchOutOfStock ? `${c.name} (Out of Stock)` : c.name}
-                    aria-label={isSwatchOutOfStock ? `${c.name} (Out of Stock)` : c.name}
+                    title={isSwatchOutOfStock ? `${c.name} (SOLD OUT)` : c.name}
+                    aria-label={isSwatchOutOfStock ? `${c.name} (SOLD OUT)` : c.name}
                   >
                     {isSwatchOutOfStock && (
                       <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
@@ -326,10 +326,10 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
               )}
             </div>
 
-            {/* Mobile-only Quick Add button or Out of Stock indicator */}
+            {/* Mobile-only Quick Add button or SOLD OUT indicator */}
             {isCurrentColorOutOfStock ? (
               <span className="sm:hidden text-[9px] font-bold text-[#9E2A2B] uppercase tracking-wider px-1.5 py-0.5 rounded-xs bg-rose-50 border border-rose-200/80 shrink-0 select-none">
-                Out
+                SOLD OUT
               </span>
             ) : (
               <button

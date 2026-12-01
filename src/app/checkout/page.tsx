@@ -422,7 +422,7 @@ export default function CheckoutPage() {
 
     // Prevent placing order if cart contains out of stock items
     if (hasOutOfStockItems) {
-      setErrorMsg('One or more items in your bag are currently out of stock. Please remove them before placing your order.');
+      setErrorMsg('One or more items in your bag are currently SOLD OUT. Please remove them before placing your order.');
       return;
     }
 
@@ -872,7 +872,7 @@ export default function CheckoutPage() {
                             </h4>
                             {isItemOos && (
                               <span className="px-1.5 py-0.2 text-[9px] font-bold uppercase tracking-wider bg-red-100 text-red-700 border border-red-200 rounded-xs">
-                                Out of Stock
+                                SOLD OUT
                               </span>
                             )}
                           </div>
@@ -1441,12 +1441,12 @@ export default function CheckoutPage() {
                 />
               </div>
 
-              {/* Out of Stock Notice above Desktop Button */}
+              {/* Sold Out Notice above Desktop Button */}
               {hasOutOfStockItems && (
                 <div className="hidden lg:flex p-3 bg-red-50 border border-red-300 text-red-800 text-xs rounded-xs items-center space-x-2 animate-in fade-in">
                   <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
                   <div className="font-medium leading-snug">
-                    Your bag contains out of stock items. Please remove them before placing your order.
+                    Your bag contains SOLD OUT items. Please remove them before placing your order.
                   </div>
                 </div>
               )}
@@ -1470,7 +1470,7 @@ export default function CheckoutPage() {
                   {isSubmitting
                     ? 'Processing Order...'
                     : hasOutOfStockItems
-                    ? 'Cannot Place Order (Items Out of Stock)'
+                    ? 'Cannot Place Order (Items SOLD OUT)'
                     : `Place Order (৳${formatPrice(grandTotal)})`}
                 </span>
               </button>
@@ -1484,7 +1484,7 @@ export default function CheckoutPage() {
             <div className="p-2.5 bg-red-50 border border-red-300 text-red-800 text-[11px] rounded-xs flex items-center space-x-2 animate-in fade-in">
               <AlertCircle className="w-3.5 h-3.5 shrink-0 text-red-600" />
               <div className="font-medium leading-tight">
-                Your bag contains out of stock items. Remove them to place order.
+                Your bag contains SOLD OUT items. Remove them to place order.
               </div>
             </div>
           )}
@@ -1511,7 +1511,7 @@ export default function CheckoutPage() {
               {isSubmitting
                 ? 'Processing Order...'
                 : hasOutOfStockItems
-                ? 'Cannot Place Order (Items Out of Stock)'
+                ? 'Cannot Place Order (Items SOLD OUT)'
                 : `Place Order (৳${formatPrice(grandTotal)})`}
             </span>
           </button>

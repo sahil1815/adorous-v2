@@ -51,7 +51,7 @@ export async function createOrder(orderData: any) {
         if (isProductOos || isColorOos) {
           return {
             success: false,
-            error: `"${dbProd.name || item.product?.name || 'A selected piece'}" is currently out of stock. Please remove it from your bag to proceed.`,
+            error: `"${dbProd.name || item.product?.name || 'A selected piece'}" is currently SOLD OUT. Please remove it from your bag to proceed.`,
           };
         }
       }
