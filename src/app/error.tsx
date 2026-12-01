@@ -2,7 +2,8 @@
 
 import React, { useEffect } from 'react';
 import Link from 'next/link';
-import { RotateCcw, Home, Sparkles } from 'lucide-react';
+import { RotateCcw, Home, Hourglass } from 'lucide-react';
+import { isStaleBuildError, tryRecoverStaleBuild, hardNavigateHome } from '@/lib/chunkRecovery';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -11,12 +12,19 @@ interface ErrorProps {
 }
 
 export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
+  const staleBuild = isStaleBuildError(error);
+
   useEffect(() => {
     // Log error securely
     console.error('[Atelier Error Boundary]', error);
+    tryRecoverStaleBuild(error);
   }, [error]);
 
   const handleRetry = () => {
+    if (staleBuild) {
+      window.location.reload();
+      return;
+    }
     if (typeof retry === 'function') {
       retry();
     } else if (typeof reset === 'function') {
@@ -30,7 +38,7 @@ export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
     <div className="min-h-[75vh] flex items-center justify-center bg-paper text-ink px-4 py-16 sm:py-24">
       <div className="max-w-xl mx-auto text-center space-y-6">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-sand/60 border border-gold/40 text-gold-deep mb-2 shadow-xs">
-          <Sparkles className="w-8 h-8" />
+          <Hourglass className="w-8 h-8" />
         </div>
 
         <div className="space-y-2">
@@ -63,6 +71,12 @@ export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
           </button>
           <Link
             href="/"
+            onClick={(e) => {
+              if (staleBuild) {
+                e.preventDefault();
+                hardNavigateHome();
+              }
+            }}
             className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 bg-transparent hover:bg-sand text-ink border border-gold font-medium text-xs tracking-widest uppercase rounded-[2px] transition-colors"
           >
             <Home className="w-4 h-4 mr-2 text-gold-deep" />

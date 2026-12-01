@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
+import { isStaleBuildError, tryRecoverStaleBuild, hardNavigateHome } from '@/lib/chunkRecovery';
 
 interface GlobalErrorProps {
   error: Error & { digest?: string };
@@ -9,11 +10,18 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
+  const staleBuild = isStaleBuildError(error);
+
   useEffect(() => {
     console.error('[Global Error Boundary]', error);
+    tryRecoverStaleBuild(error);
   }, [error]);
 
   const handleRetry = () => {
+    if (staleBuild) {
+      window.location.reload();
+      return;
+    }
     if (typeof retry === 'function') {
       retry();
     } else if (typeof reset === 'function') {
@@ -141,7 +149,14 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
       </head>
       <body>
         <div className="box">
-          <div className="icon-wrap">✧</div>
+          <div className="icon-wrap" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 22h14" />
+              <path d="M5 2h14" />
+              <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" />
+              <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
+            </svg>
+          </div>
           <div className="badge">Status Code 500 · Atelier Pause</div>
           <h1>An Unforeseen Interruption</h1>
           <p>We encountered an unexpected moment while preparing your session. Please retry or return to our main atelier boutique.</p>
@@ -152,9 +167,13 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
             <button onClick={handleRetry} className="btn-primary">
               Try Again
             </button>
-            <a href="/" className="btn-secondary">
+            <button
+              type="button"
+              onClick={hardNavigateHome}
+              className="btn-secondary"
+            >
               Return to Boutique
-            </a>
+            </button>
           </div>
         </div>
       </body>
