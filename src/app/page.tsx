@@ -82,8 +82,56 @@ export default async function HomePage() {
     bestsellerProducts = allAvailable.slice(0, 4);
   }
 
+  const homeJsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        '@id': 'https://adorousfashion.store/#webpage',
+        url: 'https://adorousfashion.store',
+        name: 'Adorous Fashion — Boutique Jewelry & Churi | Bangladesh',
+        description:
+          'Curated boutique jewelry sets, velvet churi bangles, luxury bags, and fashion accessories. Cash on Delivery across all 64 districts in Bangladesh.',
+        isPartOf: {
+          '@id': 'https://adorousfashion.store/#website',
+        },
+        about: {
+          '@id': 'https://adorousfashion.store/#organization',
+        },
+        inLanguage: 'en-BD',
+      },
+      {
+        '@type': 'ItemList',
+        '@id': 'https://adorousfashion.store/#featured-collections',
+        name: 'Featured Boutique Collections',
+        itemListElement: CATEGORIES.map((cat, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: cat.name,
+          url: `https://adorousfashion.store/${cat.slug}`,
+        })),
+      },
+      {
+        '@type': 'ItemList',
+        '@id': 'https://adorousfashion.store/#curated-products',
+        name: 'Featured Boutique Pieces',
+        numberOfItems: bestsellerProducts.length,
+        itemListElement: bestsellerProducts.map((p, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: p.name,
+          url: `https://adorousfashion.store/${p.category}/${p.slug}`,
+        })),
+      },
+    ],
+  };
+
   return (
     <div className="flex flex-col min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(homeJsonLd) }}
+      />
       {/* 1. HERO SECTION */}
         <section className="relative bg-paper text-ink overflow-hidden border-b border-line">
           <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 min-h-[580px] lg:min-h-[640px]">

@@ -203,6 +203,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
+    url: `https://adorousfashion.store/${product.category}/${product.slug}`,
     image: [product.featuredImage.startsWith('http') ? product.featuredImage : `https://adorousfashion.store${product.featuredImage}`],
     description: product.description || product.tagline,
     sku: product.id,
@@ -270,6 +271,12 @@ export default async function ProductPage({ params }: ProductPageProps) {
         },
         deliveryTime: {
           '@type': 'ShippingDeliveryTime',
+          handlingTime: {
+            '@type': 'QuantitativeValue',
+            minValue: 0,
+            maxValue: 1,
+            unitCode: 'DAY',
+          },
           transitTime: {
             '@type': 'QuantitativeValue',
             minValue: 1,

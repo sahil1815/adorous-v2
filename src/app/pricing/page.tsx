@@ -66,27 +66,8 @@ export default async function PricingPage() {
     itemListElement: products.map((prod, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
-      item: {
-        '@type': 'Product',
-        name: prod.name,
-        description: prod.tagline || `${prod.name} by Adorous Fashion Atelier`,
-        image: prod.featuredImage.startsWith('http') ? prod.featuredImage : `https://adorousfashion.store${prod.featuredImage}`,
-        url: `https://adorousfashion.store/${prod.category}/${prod.slug}`,
-        sku: prod.id,
-        offers: {
-          '@type': 'Offer',
-          price: prod.price,
-          priceCurrency: 'BDT',
-          availability: prod.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-          itemCondition: 'https://schema.org/NewCondition',
-          priceValidUntil: '2027-12-31',
-          url: `https://adorousfashion.store/${prod.category}/${prod.slug}`,
-          seller: {
-            '@type': 'Organization',
-            name: 'Adorous Fashion',
-          },
-        },
-      },
+      name: prod.name,
+      url: `https://adorousfashion.store/${prod.category}/${prod.slug}`,
     })),
   };
 
@@ -176,12 +157,10 @@ export default async function PricingPage() {
                   <tr
                     key={prod.id}
                     className="hover:bg-sand/15 transition-colors"
-                    itemScope
-                    itemType="https://schema.org/Product"
                   >
                     <td className="py-3.5 px-4 sm:px-6 min-w-[200px]">
                       <div className="font-medium text-ink">
-                        <span itemProp="name">{prod.name}</span>
+                        <span>{prod.name}</span>
                       </div>
                       {prod.tagline && (
                         <p className="text-[11px] text-text-muted mt-0.5 line-clamp-1">{prod.tagline}</p>
@@ -207,16 +186,7 @@ export default async function PricingPage() {
                     </td>
                     <td
                       className="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap font-semibold text-ink text-sm"
-                      itemProp="offers"
-                      itemScope
-                      itemType="https://schema.org/Offer"
                     >
-                      <meta itemProp="priceCurrency" content="BDT" />
-                      <meta itemProp="price" content={String(prod.price)} />
-                      <link
-                        itemProp="availability"
-                        href={prod.inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'}
-                      />
                       <span className="tabular-nums">৳{formatPrice(prod.price)}</span>
                       {prod.originalPrice && prod.originalPrice > prod.price && (
                         <span className="text-[10px] text-text-muted line-through ml-1.5 tabular-nums">
@@ -228,7 +198,6 @@ export default async function PricingPage() {
                       <Link
                         href={`/${prod.category}/${prod.slug}`}
                         className="text-gold-deep hover:underline font-medium text-xs"
-                        itemProp="url"
                       >
                         Inspect Piece →
                       </Link>
