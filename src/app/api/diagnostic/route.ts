@@ -1,40 +1,46 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { verifyAdminSession } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: Admin authentication required.' },
+      {
+        status: 401,
+        headers: { 'Cache-Control': 'no-store, private' },
+      }
+    );
+  }
+
   const rawDbUrl = process.env.DATABASE_URL || '';
   const rawPooledUrl = process.env.DATABASE_URL_POOLED || '';
 
-  // Mask passwords for safety
-  const mask = (u: string) => u.replace(/:([^:@]+)@/, ':***@');
-
-  const diagnostics: Record<string, any> = {
+  const diagnostics: Record<string, unknown> = {
     timestamp: new Date().toISOString(),
     env: {
       hasDatabaseUrl: Boolean(rawDbUrl),
-      databaseUrlMasked: mask(rawDbUrl),
       hasDatabaseUrlPooled: Boolean(rawPooledUrl),
-      databaseUrlPooledMasked: mask(rawPooledUrl),
-      nodeEnv: process.env.NODE_ENV,
     },
     tests: {},
   };
 
+  const tests: Record<string, unknown> = {};
+
   try {
     const start = Date.now();
     await prisma.$queryRaw`SELECT 1 as connected`;
-    diagnostics.tests.rawQuery = {
+    tests.rawQuery = {
       success: true,
       durationMs: Date.now() - start,
     };
-  } catch (err: any) {
-    diagnostics.tests.rawQuery = {
+  } catch (err: unknown) {
+    tests.rawQuery = {
       success: false,
-      errorName: err?.name,
-      errorMessage: err?.message,
-      errorCode: err?.code,
+      errorCode: (err as { code?: string })?.code || 'DB_CONNECT_ERROR',
     };
   }
 
@@ -45,20 +51,23 @@ export async function GET() {
       prisma.paymentSettings.findUnique({ where: { id: 'default' } }),
     ]);
 
-    diagnostics.tests.data = {
+    tests.data = {
       success: true,
       ordersCount,
       productsCount,
       hasPaymentSettings: Boolean(paymentSettings),
     };
-  } catch (err: any) {
-    diagnostics.tests.data = {
+  } catch (err: unknown) {
+    tests.data = {
       success: false,
-      errorName: err?.name,
-      errorMessage: err?.message,
-      errorCode: err?.code,
+      errorCode: (err as { code?: string })?.code || 'DB_QUERY_ERROR',
     };
   }
 
-  return NextResponse.json(diagnostics, { status: 200 });
+  diagnostics.tests = tests;
+
+  return NextResponse.json(diagnostics, {
+    status: 200,
+    headers: { 'Cache-Control': 'no-store, private' },
+  });
 }
