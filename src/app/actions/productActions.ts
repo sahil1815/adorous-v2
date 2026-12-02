@@ -163,18 +163,19 @@ function toDbShape(product: Product) {
 }
 
 export async function getProductsByCategory(category: string, includeHidden = false) {
+  const canViewHidden = includeHidden ? Boolean(await verifyAdminSession()) : false;
   try {
     const isMoreCategory = category.toLowerCase() === 'more';
     if (!process.env.DATABASE_URL) {
       return PRODUCTS.filter((p) => {
         const catMatch = p.category === category || (isMoreCategory && p.category === 'umbrellas');
-        return catMatch && (includeHidden || !p.isHidden);
+        return catMatch && (canViewHidden || !p.isHidden);
       }).map(toDbShape);
     }
     const whereClause: any = isMoreCategory
       ? { category: { in: ['more', 'umbrellas'] } }
       : { category };
-    if (!includeHidden) {
+    if (!canViewHidden) {
       whereClause.isHidden = false;
     }
     const products = await prisma.product.findMany({
@@ -188,19 +189,20 @@ export async function getProductsByCategory(category: string, includeHidden = fa
     const isMoreCategory = category.toLowerCase() === 'more';
     return PRODUCTS.filter((p) => {
       const catMatch = p.category === category || (isMoreCategory && p.category === 'umbrellas');
-      return catMatch && (includeHidden || !p.isHidden);
+      return catMatch && (canViewHidden || !p.isHidden);
     }).map(toDbShape);
   }
 }
 
 export async function getProductBySlug(slug: string, allowHidden = false) {
+  const canViewHidden = allowHidden ? Boolean(await verifyAdminSession()) : false;
   try {
     if (!process.env.DATABASE_URL) {
-      const match = PRODUCTS.find((p) => p.slug === slug && (allowHidden || !p.isHidden));
+      const match = PRODUCTS.find((p) => p.slug === slug && (canViewHidden || !p.isHidden));
       if (match) return toDbShape(match);
       const cleanTarget = slug.toLowerCase().replace(/[-_]+/g, '').replace(/crystal|set|box|piece/g, '');
       const fuzzy = PRODUCTS.find((p) => {
-        if (!allowHidden && p.isHidden) return false;
+        if (!canViewHidden && p.isHidden) return false;
         const norm = p.slug.toLowerCase().replace(/[-_]+/g, '').replace(/crystal|set|box|piece/g, '');
         return norm === cleanTarget || (cleanTarget.length > 8 && (norm.includes(cleanTarget) || cleanTarget.includes(norm)));
       });
@@ -213,7 +215,7 @@ export async function getProductBySlug(slug: string, allowHidden = false) {
     if (!product) {
       // Smart alias match for close URLs or dropped keywords (e.g. without -crystal-)
       const allActive = await prisma.product.findMany({
-        where: allowHidden ? {} : { isHidden: false },
+        where: canViewHidden ? {} : { isHidden: false },
         include: { colorways: true, galleryImages: true, details: true, piecesIncluded: true },
       });
       const cleanTarget = slug.toLowerCase().replace(/[-_]+/g, '').replace(/crystal|set|box|piece/g, '');
@@ -224,15 +226,15 @@ export async function getProductBySlug(slug: string, allowHidden = false) {
       if (fuzzy) product = fuzzy;
     }
     if (!product) return null;
-    if (product.isHidden && !allowHidden) return null;
+    if (product.isHidden && !canViewHidden) return null;
     return normalizeProductColorways(product);
   } catch (error) {
     console.warn(`[getProductBySlug] Falling back to static catalogue for slug "${slug}":`, error);
-    const match = PRODUCTS.find((p) => p.slug === slug && (allowHidden || !p.isHidden));
+    const match = PRODUCTS.find((p) => p.slug === slug && (canViewHidden || !p.isHidden));
     if (match) return toDbShape(match);
     const cleanTarget = slug.toLowerCase().replace(/[-_]+/g, '').replace(/crystal|set|box|piece/g, '');
     const fuzzy = PRODUCTS.find((p) => {
-      if (!allowHidden && p.isHidden) return false;
+      if (!canViewHidden && p.isHidden) return false;
       const norm = p.slug.toLowerCase().replace(/[-_]+/g, '').replace(/crystal|set|box|piece/g, '');
       return norm === cleanTarget || (cleanTarget.length > 8 && (norm.includes(cleanTarget) || cleanTarget.includes(norm)));
     });
@@ -244,15 +246,16 @@ export async function getAllProducts(
   includeHidden = false,
   orderByOption: 'featured' | 'newest' | 'oldest' = 'featured'
 ) {
+  const canViewHidden = includeHidden ? Boolean(await verifyAdminSession()) : false;
   try {
     if (!process.env.DATABASE_URL) {
-      const list = PRODUCTS.filter((p) => includeHidden || !p.isHidden).map(toDbShape);
+      const list = PRODUCTS.filter((p) => canViewHidden || !p.isHidden).map(toDbShape);
       if (orderByOption === 'newest') {
         return [...list].reverse();
       }
       return list;
     }
-    const whereClause = includeHidden ? {} : { isHidden: false };
+    const whereClause = canViewHidden ? {} : { isHidden: false };
     const orderByClause =
       orderByOption === 'newest'
         ? [{ createdAt: 'desc' as const }]
@@ -268,7 +271,7 @@ export async function getAllProducts(
     return (products || []).map(normalizeProductColorways);
   } catch (error) {
     console.warn('[getAllProducts] Database unavailable. Falling back to static catalogue:', error);
-    const list = PRODUCTS.filter((p) => includeHidden || !p.isHidden).map(toDbShape);
+    const list = PRODUCTS.filter((p) => canViewHidden || !p.isHidden).map(toDbShape);
     if (orderByOption === 'newest') {
       return [...list].reverse();
     }
@@ -283,7 +286,10 @@ export async function getProductById(id: string) {
         where: { id },
         include: { colorways: true, galleryImages: true, details: true, piecesIncluded: true },
       });
-      if (product) return normalizeProductColorways(product);
+      if (product) {
+        if (product.isHidden && !(await verifyAdminSession())) return null;
+        return normalizeProductColorways(product);
+      }
     }
   } catch (error) {
     console.warn(`[getProductById] Error fetching product ${id} from DB:`, error);
@@ -291,7 +297,9 @@ export async function getProductById(id: string) {
 
   // Fallback to static catalogue
   const staticProduct = PRODUCTS.find((p) => p.id === id);
-  return staticProduct ? toDbShape(staticProduct) : null;
+  if (!staticProduct) return null;
+  if (staticProduct.isHidden && !(await verifyAdminSession())) return null;
+  return toDbShape(staticProduct);
 }
 
 export async function createProductAction(productData: Product) {

@@ -435,13 +435,20 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
 
   const refreshProducts = async () => {
     try {
-      const res = await fetch('/api/products?includeHidden=true');
+      const isAdminOrPreview =
+        typeof window !== 'undefined' &&
+        (window.location.pathname.startsWith('/admin') ||
+          window.location.pathname.startsWith('/preview'));
+      const endpoint = isAdminOrPreview
+        ? '/api/products?includeHidden=true'
+        : '/api/products';
+      const res = await fetch(endpoint);
       const data = await res.json();
       if (data.success && Array.isArray(data.products) && data.products.length > 0) {
         setDbProducts(data.products.map(fromDbProduct));
         return;
       }
-      const serverProducts = await getAllProducts(true);
+      const serverProducts = await getAllProducts(isAdminOrPreview);
       if (serverProducts) {
         setDbProducts(serverProducts.map(fromDbProduct));
       }

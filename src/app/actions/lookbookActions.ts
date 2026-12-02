@@ -56,12 +56,13 @@ function formatSettings(item: any): LookbookSettingsData {
  * Fetch all lookbook looks. Automatically seeds default looks if the table is empty.
  */
 export async function getLookbookLooks(includeInactive = false): Promise<LookbookLook[]> {
+  const canViewInactive = includeInactive ? Boolean(await verifyAdminSession()) : false;
   try {
     if (!prisma.lookbookLook) {
-      return DEFAULT_LOOKBOOK_LOOKS;
+      return DEFAULT_LOOKBOOK_LOOKS.filter((l) => canViewInactive || l.isActive);
     }
 
-    const where = includeInactive ? {} : { isActive: true };
+    const where = canViewInactive ? {} : { isActive: true };
     const looks = await prisma.lookbookLook.findMany({
       where,
       orderBy: { sortOrder: 'asc' },
@@ -101,7 +102,7 @@ export async function getLookbookLooks(includeInactive = false): Promise<Lookboo
     return looks.map(formatLook);
   } catch (error) {
     console.error('[getLookbookLooks] Error fetching lookbook looks:', error);
-    return DEFAULT_LOOKBOOK_LOOKS;
+    return DEFAULT_LOOKBOOK_LOOKS.filter((l) => canViewInactive || l.isActive);
   }
 }
 
@@ -114,7 +115,9 @@ export async function getLookbookLookById(id: string): Promise<LookbookLook | nu
     const look = await prisma.lookbookLook.findUnique({
       where: { id },
     });
-    return look ? formatLook(look) : null;
+    if (!look) return null;
+    if (!look.isActive && !(await verifyAdminSession())) return null;
+    return formatLook(look);
   } catch (error) {
     console.error('[getLookbookLookById] Error fetching look:', error);
     return null;

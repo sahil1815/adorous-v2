@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { PRODUCTS } from '@/data/catalogue';
+import { verifyAdminSession } from '@/lib/adminAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
-    const includeHidden = searchParams.get('includeHidden') === 'true';
+    const wantsHidden = searchParams.get('includeHidden') === 'true';
+    const includeHidden = wantsHidden ? Boolean(await verifyAdminSession()) : false;
 
     let products: any[] = [];
     try {
@@ -48,19 +50,20 @@ export async function GET(req: Request) {
       {
         headers: {
           'Cache-Control': includeHidden
-            ? 'no-store'
+            ? 'no-store, private'
             : 'public, s-maxage=60, stale-while-revalidate=300',
         },
       }
     );
   } catch (error: any) {
     console.error('[/api/products] Fatal error:', error);
+    const publicFallback = PRODUCTS.filter((p) => !p.isHidden);
     return NextResponse.json(
       {
         success: false,
-        error: error.message,
-        count: PRODUCTS.length,
-        products: PRODUCTS,
+        error: 'Failed to load products',
+        count: publicFallback.length,
+        products: publicFallback,
       },
       { status: 500 }
     );
