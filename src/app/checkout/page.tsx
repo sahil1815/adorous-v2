@@ -12,7 +12,7 @@ import { CartItem } from '@/types';
 import { useCustomerAuth } from '@/context/CustomerAuthContext';
 import { useNewVisitorOffer, getItemComparePrice } from '@/context/NewVisitorOfferContext';
 import { NEW_VISITOR_OFFER } from '@/data/newVisitorOffer';
-import { saveDraftCheckoutAction, markDraftCheckoutConvertedAction } from '@/app/actions/draftActions';
+import { saveDraftCheckoutAction } from '@/app/actions/draftActions';
 import { getPaymentSettings } from '@/app/actions/paymentSettingsActions';
 import { type PaymentSettingsData, DEFAULT_PAYMENT_SETTINGS } from '@/lib/paymentSettings';
 import { formatPrice } from '@/lib/formatPrice';
@@ -54,14 +54,50 @@ export default function CheckoutPage() {
     refreshCart();
   }, [refreshCart]);
 
-  // Persistent session ID for abandoned checkout recovery
+  // Persistent session ID for abandoned checkout recovery (persisted across visits via localStorage)
   const [draftSessionId, setDraftSessionId] = useState('');
-  useEffect(() => {
-    let sid = sessionStorage.getItem('adorous_draft_checkout_session');
-    if (!sid) {
-      sid = 'chk_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
+  const isOrderSubmittingRef = useRef(false);
+  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const generateDraftSessionId = () =>
+    'chk_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
+
+  const persistDraftSessionId = (sid: string) => {
+    try {
+      localStorage.setItem('adorous_draft_checkout_session', sid);
+    } catch {}
+    try {
       sessionStorage.setItem('adorous_draft_checkout_session', sid);
+    } catch {}
+  };
+
+  const readStoredDraftSessionId = (): string | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const fromLocal = localStorage.getItem('adorous_draft_checkout_session');
+      if (fromLocal) return fromLocal;
+    } catch {}
+    try {
+      return sessionStorage.getItem('adorous_draft_checkout_session');
+    } catch {}
+    return null;
+  };
+
+  const clearStoredDraftSessionId = () => {
+    try {
+      localStorage.removeItem('adorous_draft_checkout_session');
+    } catch {}
+    try {
+      sessionStorage.removeItem('adorous_draft_checkout_session');
+    } catch {}
+  };
+
+  useEffect(() => {
+    let sid = readStoredDraftSessionId();
+    if (!sid) {
+      sid = generateDraftSessionId();
     }
+    persistDraftSessionId(sid);
     setDraftSessionId(sid);
   }, []);
 
@@ -268,8 +304,12 @@ export default function CheckoutPage() {
 
   // Manual and onBlur save trigger
   const triggerDraftSave = useCallback(() => {
-    const sid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_checkout_session') : null);
+    if (isOrderSubmittingRef.current) return;
+    if (!items || items.length === 0) return;
+
+    const sid = draftSessionId || readStoredDraftSessionId();
     if (!sid) return;
+
     saveDraftCheckoutAction({
       sessionId: sid,
       customerUserId: customer?.id || null,
@@ -303,7 +343,17 @@ export default function CheckoutPage() {
       discountAmount: totalDiscount > 0 ? totalDiscount : undefined,
       couponCode: useNvo ? 'NEW_VISITOR' : appliedCoupon ? appliedCoupon.code : (adminDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined),
       grandTotal,
-    });
+    })
+      .then((res) => {
+        if (res && 'rotateSession' in res && res.rotateSession && !isOrderSubmittingRef.current) {
+          const freshSid = generateDraftSessionId();
+          persistDraftSessionId(freshSid);
+          setDraftSessionId(freshSid);
+        }
+      })
+      .catch(() => {
+        // Non-blocking draft auto-save
+      });
   }, [
     draftSessionId,
     customer,
@@ -329,15 +379,25 @@ export default function CheckoutPage() {
 
   // Auto-save draft checkout when user inputs info (debounced 600ms)
   useEffect(() => {
-    const sid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_checkout_session') : null);
+    if (isOrderSubmittingRef.current) return;
+    if (!items || items.length === 0) return;
+
+    const sid = draftSessionId || readStoredDraftSessionId();
     if (!sid) return;
 
     const timer = setTimeout(() => {
+      draftSaveTimerRef.current = null;
       triggerDraftSave();
     }, 600);
+    draftSaveTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
-  }, [triggerDraftSave, draftSessionId]);
+    return () => {
+      clearTimeout(timer);
+      if (draftSaveTimerRef.current === timer) {
+        draftSaveTimerRef.current = null;
+      }
+    };
+  }, [triggerDraftSave, draftSessionId, items]);
 
   // Quantity and Item Removal Handlers
   const handleIncreaseQuantity = (item: CartItem) => {
@@ -471,9 +531,19 @@ export default function CheckoutPage() {
       return;
     }
 
+    // Immediately block any pending or onBlur draft saves during submission
+    isOrderSubmittingRef.current = true;
+    if (draftSaveTimerRef.current) {
+      clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+
     setIsSubmitting(true);
 
+    const activeSid = draftSessionId || readStoredDraftSessionId();
+
     const orderData = {
+      draftSessionId: activeSid || undefined,
       customerUserId: customer?.id || null,
       createdAt: new Date().toISOString(),
       customer: {
@@ -512,11 +582,10 @@ export default function CheckoutPage() {
         markUsed();
       }
 
-      const activeSid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_checkout_session') : null);
-      if (activeSid) {
-        markDraftCheckoutConvertedAction(activeSid, assignedOrderId);
-        sessionStorage.removeItem('adorous_draft_checkout_session');
-      }
+      // Draft conversion has already been committed atomically inside createOrder on the server.
+      // Clear both React state and browser storage BEFORE clearing cart to prevent any post-order draft writes.
+      clearStoredDraftSessionId();
+      setDraftSessionId('');
 
       // Track Meta Pixel and GA4 Purchase event ONLY ONCE right here when order is confirmed
       const trackedKey = `adorous_fb_tracked_${assignedOrderId}`;
@@ -572,6 +641,7 @@ export default function CheckoutPage() {
       router.push(`/order-success/${assignedOrderId}`);
     } catch (err: any) {
       console.error(err);
+      isOrderSubmittingRef.current = false;
       setIsSubmitting(false);
       setErrorMsg(err?.message || 'An unexpected error occurred while placing your order. Please try again.');
     }

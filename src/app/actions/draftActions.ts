@@ -4,6 +4,14 @@ import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { generateNextOrderId } from '@/lib/orderId';
 import { deductStockAction } from './productActions';
+import { formatBdPhoneE164 } from '@/lib/phone';
+import {
+  markMatchingDraftCheckoutsConverted,
+  reconcileConvertedDraftCheckouts,
+  hasRecentMatchingOrder,
+  markMatchingDraftSignInsConverted,
+  reconcileConvertedDraftSignIns,
+} from '@/lib/draftConversion';
 
 function safeRevalidatePath(path: string) {
   try {
@@ -51,6 +59,11 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
   try {
     if (!data.sessionId) return { success: false, error: 'Session ID is required' };
 
+    // Never save an empty-cart draft (e.g. triggered right after clearCart() on checkout completion)
+    if (!Array.isArray(data.cartItems) || data.cartItems.length === 0) {
+      return { success: true, skipped: true };
+    }
+
     const hasMeaningfulInput =
       (data.phone && data.phone.trim().length >= 3) ||
       (data.fullName && data.fullName.trim().length >= 2) ||
@@ -61,6 +74,33 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
       return { success: true, skipped: true };
     }
 
+    // Never mutate an already-converted draft session
+    const existingDraft = await prisma.draftCheckout.findUnique({
+      where: { sessionId: data.sessionId },
+      select: { id: true, status: true, updatedAt: true },
+    });
+
+    if (existingDraft && existingDraft.status === 'converted') {
+      const convertedRecently = Date.now() - existingDraft.updatedAt.getTime() < 5 * 60 * 1000;
+      return {
+        success: true,
+        skipped: true,
+        alreadyConverted: true,
+        rotateSession: !convertedRecently,
+      };
+    }
+
+    // Block late-arriving onBlur / debounced saves if a matching order was just placed
+    const recentlyOrdered = await hasRecentMatchingOrder({
+      customerUserId: data.customerUserId || null,
+      phone: data.phone,
+      email: data.email,
+    });
+    if (recentlyOrdered) {
+      return { success: true, skipped: true, alreadyConverted: true };
+    }
+
+    const formattedPhone = formatBdPhoneE164(data.phone);
     const cartJson = JSON.stringify(data.cartItems || []);
 
     const draft = await prisma.draftCheckout.upsert({
@@ -68,7 +108,7 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
       update: {
         customerUserId: data.customerUserId || null,
         fullName: data.fullName?.trim() || null,
-        phone: data.phone?.trim() || null,
+        phone: formattedPhone,
         email: data.email?.trim() || null,
         address: data.address?.trim() || null,
         district: data.district?.trim() || null,
@@ -82,13 +122,12 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
         discountAmount: data.discountAmount !== null && data.discountAmount !== undefined ? Math.round(data.discountAmount) : null,
         couponCode: data.couponCode?.trim() || null,
         grandTotal: Math.round(data.grandTotal || 0),
-        // Only keep abandoned if not already converted
       },
       create: {
         sessionId: data.sessionId,
         customerUserId: data.customerUserId || null,
         fullName: data.fullName?.trim() || null,
-        phone: data.phone?.trim() || null,
+        phone: formattedPhone,
         email: data.email?.trim() || null,
         address: data.address?.trim() || null,
         district: data.district?.trim() || null,
@@ -106,7 +145,7 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
       },
     });
 
-    revalidatePath('/admin/drafts');
+    safeRevalidatePath('/admin/drafts');
 
     return { success: true, draftId: draft.id };
   } catch (error) {
@@ -116,21 +155,37 @@ export async function saveDraftCheckoutAction(data: DraftCheckoutInput) {
 }
 
 /**
- * Marks a draft checkout as successfully converted to an order.
+ * Marks a draft checkout (and any sibling abandoned drafts for the same customer) as successfully converted to an order.
  */
-export async function markDraftCheckoutConvertedAction(sessionId: string, orderId: string) {
+export async function markDraftCheckoutConvertedAction(
+  sessionId: string,
+  orderId: string,
+  customerHints?: {
+    customerUserId?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    fullName?: string | null;
+    district?: string | null;
+    address?: string | null;
+  }
+) {
   try {
-    if (!sessionId) return { success: false };
+    if (!sessionId && !customerHints?.phone && !customerHints?.customerUserId) {
+      return { success: false };
+    }
 
-    await prisma.draftCheckout.updateMany({
-      where: { sessionId },
-      data: {
-        status: 'converted',
-        convertedOrderId: orderId,
-      },
+    await markMatchingDraftCheckoutsConverted({
+      orderId,
+      sessionId: sessionId || null,
+      customerUserId: customerHints?.customerUserId || null,
+      phone: customerHints?.phone || null,
+      email: customerHints?.email || null,
+      fullName: customerHints?.fullName || null,
+      district: customerHints?.district || null,
+      address: customerHints?.address || null,
     });
 
-    revalidatePath('/admin/drafts');
+    safeRevalidatePath('/admin/drafts');
     return { success: true };
   } catch (error) {
     console.error('Error marking draft checkout converted:', error);
@@ -203,7 +258,8 @@ export async function convertDraftCheckoutToOrderAction(
 
     // Clean customer values with safe fallbacks
     const fullName = options?.fullName?.trim() || draft.fullName?.trim() || 'Valued Customer';
-    const phone = options?.phone?.trim() || draft.phone?.trim() || 'Unspecified';
+    const rawPhone = options?.phone?.trim() || draft.phone?.trim() || '';
+    const phone = (rawPhone ? formatBdPhoneE164(rawPhone) : null) || rawPhone || 'Unspecified';
     const email = options?.email?.trim() || draft.email?.trim() || undefined;
     const address = options?.address?.trim() || draft.address?.trim() || 'Address to be confirmed with customer';
     const district = options?.district?.trim() || draft.district?.trim() || 'Dhaka (Metro & Greater)';
@@ -318,6 +374,19 @@ export async function convertDraftCheckoutToOrderAction(
       },
     });
 
+    // Also mark any sibling abandoned drafts for this same customer/phone as converted
+    await markMatchingDraftCheckoutsConverted({
+      orderId: assignedOrderId,
+      sessionId: draft.sessionId,
+      customerUserId: draft.customerUserId || null,
+      phone: phone !== 'Unspecified' ? phone : draft.phone,
+      email: email || draft.email,
+      fullName: fullName !== 'Valued Customer' ? fullName : draft.fullName,
+      district,
+      address: address !== 'Address to be confirmed with customer' ? address : draft.address,
+      orderCreatedAt: order.createdAt,
+    });
+
     safeRevalidatePath('/admin');
     safeRevalidatePath('/admin/drafts');
     safeRevalidatePath('/admin/orders');
@@ -372,6 +441,8 @@ export async function updateDraftCheckoutStatusAction(
  */
 export async function getDraftCheckoutsAction() {
   try {
+    await reconcileConvertedDraftCheckouts();
+
     const drafts = await prisma.draftCheckout.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 100,
@@ -447,12 +518,22 @@ export async function saveDraftSignInAction(data: DraftSignInInput) {
       return { success: true, skipped: true };
     }
 
+    const existingSignIn = await prisma.draftSignIn.findUnique({
+      where: { sessionId: data.sessionId },
+      select: { id: true, status: true },
+    });
+    if (existingSignIn && existingSignIn.status === 'converted') {
+      return { success: true, skipped: true, alreadyConverted: true };
+    }
+
+    const formattedPhone = formatBdPhoneE164(data.phone);
+
     const draft = await prisma.draftSignIn.upsert({
       where: { sessionId: data.sessionId },
       update: {
         type: data.type,
         fullName: data.fullName?.trim() || null,
-        phone: data.phone?.trim() || null,
+        phone: formattedPhone,
         email: data.email?.trim() || null,
         district: data.district?.trim() || null,
         address: data.address?.trim() || null,
@@ -461,7 +542,7 @@ export async function saveDraftSignInAction(data: DraftSignInInput) {
         sessionId: data.sessionId,
         type: data.type,
         fullName: data.fullName?.trim() || null,
-        phone: data.phone?.trim() || null,
+        phone: formattedPhone,
         email: data.email?.trim() || null,
         district: data.district?.trim() || null,
         address: data.address?.trim() || null,
@@ -469,7 +550,7 @@ export async function saveDraftSignInAction(data: DraftSignInInput) {
       },
     });
 
-    revalidatePath('/admin/drafts');
+    safeRevalidatePath('/admin/drafts');
     return { success: true, draftId: draft.id };
   } catch (error) {
     console.error('Error saving draft sign-in:', error);
@@ -478,20 +559,22 @@ export async function saveDraftSignInAction(data: DraftSignInInput) {
 }
 
 /**
- * Marks a draft sign-in as successfully converted/logged in.
+ * Marks a draft sign-in (and matching leads for the same phone/email) as successfully converted/logged in.
  */
-export async function markDraftSignInConvertedAction(sessionId: string) {
+export async function markDraftSignInConvertedAction(
+  sessionId: string,
+  hints?: { phone?: string | null; email?: string | null }
+) {
   try {
-    if (!sessionId) return { success: false };
+    if (!sessionId && !hints?.phone && !hints?.email) return { success: false };
 
-    await prisma.draftSignIn.updateMany({
-      where: { sessionId },
-      data: {
-        status: 'converted',
-      },
+    await markMatchingDraftSignInsConverted({
+      sessionId: sessionId || null,
+      phone: hints?.phone || null,
+      email: hints?.email || null,
     });
 
-    revalidatePath('/admin/drafts');
+    safeRevalidatePath('/admin/drafts');
     return { success: true };
   } catch (error) {
     console.error('Error marking draft sign-in converted:', error);
@@ -504,6 +587,8 @@ export async function markDraftSignInConvertedAction(sessionId: string) {
  */
 export async function getDraftSignInsAction() {
   try {
+    await reconcileConvertedDraftSignIns();
+
     const drafts = await prisma.draftSignIn.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 100,

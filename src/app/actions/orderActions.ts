@@ -8,6 +8,7 @@ import { getPaymentSettings } from './paymentSettingsActions';
 import { generateNextOrderId } from '@/lib/orderId';
 import { verifyAdminSession } from '@/lib/adminAuth';
 import { sendMetaCapiEvent } from '@/lib/metaCapi';
+import { markMatchingDraftCheckoutsConverted } from '@/lib/draftConversion';
 
 export async function createOrder(orderData: any) {
   try {
@@ -311,6 +312,19 @@ export async function createOrder(orderData: any) {
       }))
     );
 
+    // Server-side atomic conversion of matching DraftCheckout leads (current session + earlier partial sessions)
+    await markMatchingDraftCheckoutsConverted({
+      orderId: finalOrderId,
+      sessionId: orderData.draftSessionId || null,
+      customerUserId: orderData.customerUserId || null,
+      phone: orderData.customer?.phone,
+      email: orderData.customer?.email,
+      fullName: orderData.customer?.fullName,
+      district: orderData.customer?.district,
+      address: orderData.customer?.address,
+      orderCreatedAt: order.createdAt,
+    });
+
     // Dispatch server-side Meta Conversions API (CAPI) Purchase event for 100% conversion tracking
     try {
       sendMetaCapiEvent({
@@ -342,6 +356,7 @@ export async function createOrder(orderData: any) {
 
     try {
       revalidatePath('/admin');
+      revalidatePath('/admin/drafts');
     } catch {}
     return { success: true, order };
   } catch (error) {

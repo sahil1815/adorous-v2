@@ -11,6 +11,7 @@ import {
 } from '@/lib/customerAuth';
 import { CustomerProfile, SavedAddress } from '@/types';
 import { revalidatePath } from 'next/cache';
+import { markMatchingDraftSignInsConverted } from '@/lib/draftConversion';
 
 // Helper to sanitize phone number (ensures 11-digit BD standard like 017XXXXXXXX)
 function sanitizeBdPhone(raw: string): string {
@@ -158,8 +159,15 @@ export async function customerRegisterAction(data: {
     });
     await setCustomerSessionCookie(token);
 
+    // Mark matching draft sign-in/registration leads as converted on the server
+    await markMatchingDraftSignInsConverted({
+      phone: user.phone,
+      email: user.email,
+    });
+
     revalidatePath('/account');
     revalidatePath('/checkout');
+    revalidatePath('/admin/drafts');
 
     return { success: true, customer: sanitizeProfile(user) };
   } catch (error: any) {
@@ -218,8 +226,15 @@ export async function customerLoginAction(data: {
     });
     await setCustomerSessionCookie(token);
 
+    // Mark matching draft sign-in/registration leads as converted on the server
+    await markMatchingDraftSignInsConverted({
+      phone: user.phone,
+      email: user.email,
+    });
+
     revalidatePath('/account');
     revalidatePath('/checkout');
+    revalidatePath('/admin/drafts');
 
     return { success: true, customer: sanitizeProfile(user) };
   } catch (error: any) {

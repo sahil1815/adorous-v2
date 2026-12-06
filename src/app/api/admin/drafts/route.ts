@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
-import { generateNextOrderId } from '@/lib/orderId';
 import { verifyAdminSession } from '@/lib/adminAuth';
+import { convertDraftCheckoutToOrderAction } from '@/app/actions/draftActions';
+import {
+  reconcileConvertedDraftCheckouts,
+  reconcileConvertedDraftSignIns,
+} from '@/lib/draftConversion';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +19,12 @@ export async function GET() {
   }
 
   try {
+    // Automatically reconcile any abandoned drafts whose customer already placed an official order / registered
+    const [reconciledCheckouts, reconciledSignIns] = await Promise.all([
+      reconcileConvertedDraftCheckouts(),
+      reconcileConvertedDraftSignIns(),
+    ]);
+
     const rawCheckouts = await prisma.draftCheckout.findMany({
       orderBy: { updatedAt: 'desc' },
       take: 200,
@@ -77,6 +87,8 @@ export async function GET() {
       success: true,
       checkouts,
       signins,
+      reconciledCheckouts,
+      reconciledSignIns,
     });
   } catch (error: any) {
     console.error('[/api/admin/drafts GET] Error:', error);
@@ -113,7 +125,10 @@ export async function POST(req: Request) {
     if (action === 'updateCheckoutStatus') {
       await prisma.draftCheckout.update({
         where: { id: body.id },
-        data: { status: body.status },
+        data: {
+          status: body.status,
+          ...(body.status === 'abandoned' ? { convertedOrderId: null } : {}),
+        },
       });
       return NextResponse.json({ success: true });
     }
@@ -127,76 +142,17 @@ export async function POST(req: Request) {
     }
 
     if (action === 'convertCheckout') {
-      const draft = await prisma.draftCheckout.findUnique({
-        where: { id: body.id },
-      });
-      if (!draft) {
-        return NextResponse.json({ success: false, error: 'Draft not found' }, { status: 404 });
+      const result = await convertDraftCheckoutToOrderAction(body.id, body.options);
+      if (!result.success) {
+        return NextResponse.json(
+          { success: false, error: result.error || 'Failed to convert draft checkout' },
+          { status: 400 }
+        );
       }
-
-      let parsedItems: any[] = [];
-      try {
-        parsedItems = JSON.parse(draft.cartItemsJson || '[]');
-      } catch {
-        parsedItems = [];
-      }
-
-      const generatedOrderId = await generateNextOrderId();
-
-      const createdOrder = await prisma.order.create({
-        data: {
-          orderId: generatedOrderId,
-          status: 'verified',
-          paymentMethod: draft.paymentMethod || 'Cash on Delivery',
-          transactionId: draft.transactionId,
-          paymentStatus: draft.transactionId ? 'pending' : 'unpaid',
-          onlineDiscountAmount: draft.onlineDiscountAmount,
-          customerUserId: draft.customerUserId || null,
-          subtotal: Math.round(draft.subtotal),
-          shippingFee: Math.round(draft.shippingFee),
-          discountAmount: draft.discountAmount ? Math.round(draft.discountAmount) : 0,
-          couponCode: draft.couponCode,
-          grandTotal: Math.round(draft.grandTotal),
-          internalNotes: `Converted manually from Abandoned Draft (${draft.sessionId.slice(0, 8)})`,
-          customer: {
-            create: {
-              fullName: draft.fullName || 'Valued Patron',
-              phone: draft.phone || '',
-              email: draft.email || null,
-              address: draft.address || 'Address pending verification',
-              district: draft.district || 'Dhaka',
-              giftNote: draft.giftNote || null,
-              whatsappUpdates: true,
-            },
-          },
-          items: {
-            create: parsedItems.map((item: any) => ({
-              productId: item.id || null,
-              productName: item.name || 'Jewelry Piece',
-              productImage: item.image || item.featuredImage || '/images/hero/hero-still-life.jpg',
-              price: Number(item.price || item.unitPrice || 0),
-              quantity: Number(item.quantity || 1),
-              colorName: item.selectedColorway?.name || item.colorName || 'Standard',
-              colorHex: item.selectedColorway?.hex || item.colorHex || '#C6A96E',
-              selectedSize: item.selectedSize || null,
-              selectedSet: item.selectedSet || null,
-              customNote: item.customNote || null,
-            })),
-          },
-        },
-      });
-
-      await prisma.draftCheckout.update({
-        where: { id: draft.id },
-        data: {
-          status: 'converted',
-          convertedOrderId: createdOrder.orderId,
-        },
-      });
-
       return NextResponse.json({
         success: true,
-        orderId: createdOrder.orderId,
+        orderId: result.orderId,
+        alreadyConverted: 'alreadyConverted' in result ? result.alreadyConverted : false,
       });
     }
 

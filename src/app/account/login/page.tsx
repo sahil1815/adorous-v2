@@ -48,6 +48,9 @@ function LoginFormContent() {
 
   // Persistent session ID for abandoned sign-in / registration recovery
   const [draftSessionId, setDraftSessionId] = useState('');
+  const isAuthSubmittingRef = useRef(false);
+  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     let sid = sessionStorage.getItem('adorous_draft_signin_session');
     if (!sid) {
@@ -58,6 +61,7 @@ function LoginFormContent() {
   }, []);
 
   const triggerDraftSave = useCallback(() => {
+    if (isAuthSubmittingRef.current) return;
     const sid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_signin_session') : null);
     if (!sid) return;
 
@@ -92,14 +96,22 @@ function LoginFormContent() {
 
   // Auto-save draft sign-in / registration attempt (debounced 600ms)
   useEffect(() => {
+    if (isAuthSubmittingRef.current) return;
     const sid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_signin_session') : null);
     if (!sid) return;
 
     const timer = setTimeout(() => {
+      draftSaveTimerRef.current = null;
       triggerDraftSave();
     }, 600);
+    draftSaveTimerRef.current = timer;
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (draftSaveTimerRef.current === timer) {
+        draftSaveTimerRef.current = null;
+      }
+    };
   }, [triggerDraftSave, draftSessionId]);
 
   // If already logged in, redirect immediately
@@ -122,6 +134,12 @@ function LoginFormContent() {
       return;
     }
 
+    isAuthSubmittingRef.current = true;
+    if (draftSaveTimerRef.current) {
+      clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+
     setIsSubmitting(true);
     const res = await login(signInIdentifier.trim(), signInPassword);
     setIsSubmitting(false);
@@ -129,11 +147,17 @@ function LoginFormContent() {
     if (res.success) {
       const activeSid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_signin_session') : null);
       if (activeSid) {
-        markDraftSignInConvertedAction(activeSid);
+        const isEmail = signInIdentifier.includes('@');
+        await markDraftSignInConvertedAction(activeSid, {
+          phone: !isEmail ? signInIdentifier.trim() : undefined,
+          email: isEmail ? signInIdentifier.trim() : undefined,
+        });
         sessionStorage.removeItem('adorous_draft_signin_session');
+        setDraftSessionId('');
       }
       router.push(redirectPath);
     } else {
+      isAuthSubmittingRef.current = false;
       setErrorMsg(res.error || 'Invalid credentials. Please try again.');
     }
   };
@@ -155,6 +179,12 @@ function LoginFormContent() {
       return;
     }
 
+    isAuthSubmittingRef.current = true;
+    if (draftSaveTimerRef.current) {
+      clearTimeout(draftSaveTimerRef.current);
+      draftSaveTimerRef.current = null;
+    }
+
     setIsSubmitting(true);
     const res = await register({
       fullName: regFullName.trim(),
@@ -170,11 +200,16 @@ function LoginFormContent() {
     if (res.success) {
       const activeSid = draftSessionId || (typeof window !== 'undefined' ? sessionStorage.getItem('adorous_draft_signin_session') : null);
       if (activeSid) {
-        markDraftSignInConvertedAction(activeSid);
+        await markDraftSignInConvertedAction(activeSid, {
+          phone: regPhone.trim(),
+          email: regEmail.trim() || undefined,
+        });
         sessionStorage.removeItem('adorous_draft_signin_session');
+        setDraftSessionId('');
       }
       router.push(redirectPath);
     } else {
+      isAuthSubmittingRef.current = false;
       setErrorMsg(res.error || 'Failed to create your account.');
     }
   };

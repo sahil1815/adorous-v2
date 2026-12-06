@@ -40,7 +40,7 @@ export default function AdminDraftsPage() {
   const [draftSignIns, setDraftSignIns] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'abandoned' | 'converted'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'abandoned' | 'converted'>('abandoned');
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
 
   // Status updating state
@@ -80,7 +80,7 @@ export default function AdminDraftsPage() {
   const loadData = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/admin/drafts');
+      const res = await fetch('/api/admin/drafts', { cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         setDraftCheckouts(data.checkouts || []);
@@ -171,6 +171,16 @@ export default function AdminDraftsPage() {
         body: JSON.stringify({
           action: 'convertCheckout',
           id: convertingDraft.id,
+          options: {
+            fullName: convertModalForm.fullName,
+            phone: convertModalForm.phone,
+            email: convertModalForm.email,
+            district: convertModalForm.district,
+            address: convertModalForm.address,
+            shippingFee: convertModalForm.shippingFee,
+            paymentMethod: convertModalForm.paymentMethod,
+            internalNotes: convertModalForm.internalNotes,
+          },
         }),
       });
       const res = await response.json();
@@ -200,6 +210,8 @@ export default function AdminDraftsPage() {
           orderId: res.orderId,
         });
         setConvertingDraft(null);
+        // Refresh so any sibling drafts for the same customer also disappear immediately
+        loadData();
       } else {
         setAlertMessage({
           type: 'error',
@@ -467,7 +479,18 @@ export default function AdminDraftsPage() {
       {/* Top 4 KPI Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {/* Metric 1 */}
-        <div className="bg-[#141414] border border-amber-500/30 p-4 rounded-xs shadow-sm space-y-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('checkouts');
+            setStatusFilter('abandoned');
+          }}
+          className={`text-left bg-[#141414] border p-4 rounded-xs shadow-sm space-y-1.5 transition-all cursor-pointer ${
+            activeTab === 'checkouts' && statusFilter === 'abandoned'
+              ? 'border-amber-400 ring-1 ring-amber-400/30'
+              : 'border-amber-500/30 hover:border-amber-400/60'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
               Abandoned Checkouts
@@ -482,7 +505,7 @@ export default function AdminDraftsPage() {
             </span>
             <span className="text-xs text-amber-200/90 font-medium">waiting recovery</span>
           </div>
-        </div>
+        </button>
 
         {/* Metric 2 */}
         <div className="bg-[#141414] border border-gold/30 p-4 rounded-xs shadow-sm space-y-1.5">
@@ -502,7 +525,18 @@ export default function AdminDraftsPage() {
         </div>
 
         {/* Metric 3 */}
-        <div className="bg-[#141414] border border-emerald-500/30 p-4 rounded-xs shadow-sm space-y-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('checkouts');
+            setStatusFilter('converted');
+          }}
+          className={`text-left bg-[#141414] border p-4 rounded-xs shadow-sm space-y-1.5 transition-all cursor-pointer ${
+            activeTab === 'checkouts' && statusFilter === 'converted'
+              ? 'border-emerald-400 ring-1 ring-emerald-400/30'
+              : 'border-emerald-500/30 hover:border-emerald-400/60'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
               Converted Orders
@@ -517,10 +551,21 @@ export default function AdminDraftsPage() {
             </span>
             <span className="text-xs text-emerald-200/90 font-medium">purchased</span>
           </div>
-        </div>
+        </button>
 
         {/* Metric 4 */}
-        <div className="bg-[#141414] border border-sky-500/30 p-4 rounded-xs shadow-sm space-y-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('signins');
+            setStatusFilter('abandoned');
+          }}
+          className={`text-left bg-[#141414] border p-4 rounded-xs shadow-sm space-y-1.5 transition-all cursor-pointer ${
+            activeTab === 'signins' && statusFilter === 'abandoned'
+              ? 'border-sky-400 ring-1 ring-sky-400/30'
+              : 'border-sky-500/30 hover:border-sky-400/60'
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-sky-300">
               Incomplete Sign-ins
@@ -535,7 +580,7 @@ export default function AdminDraftsPage() {
             </span>
             <span className="text-xs text-sky-200/90 font-medium">warm leads</span>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Navigation Sub-Tabs */}
@@ -553,7 +598,7 @@ export default function AdminDraftsPage() {
           <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
             activeTab === 'checkouts' ? 'bg-ink text-gold' : 'bg-gold/20 text-gold'
           }`}>
-            {draftCheckouts.length}
+            {totalAbandonedCheckouts}
           </span>
         </button>
 
@@ -570,7 +615,7 @@ export default function AdminDraftsPage() {
           <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${
             activeTab === 'signins' ? 'bg-ink text-gold' : 'bg-gold/20 text-gold'
           }`}>
-            {draftSignIns.length}
+            {totalIncompleteSignIns}
           </span>
         </button>
       </div>
@@ -599,9 +644,9 @@ export default function AdminDraftsPage() {
             onChange={(e) => setStatusFilter(e.target.value as any)}
             className="bg-[#1C1C1C] border border-white/10 text-paper px-3 py-1.5 rounded-xs text-xs focus:outline-none focus:border-gold/50"
           >
+            <option value="abandoned">Active Drafts (Unconverted)</option>
+            <option value="converted">Converted History</option>
             <option value="all">All Records</option>
-            <option value="abandoned">Abandoned Only</option>
-            <option value="converted">Converted Only</option>
           </select>
         </div>
       </div>
