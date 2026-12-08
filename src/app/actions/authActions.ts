@@ -1,7 +1,14 @@
 'use server';
 
+import crypto from 'crypto';
 import { cookies, headers } from 'next/headers';
 import { encrypt } from '@/lib/session';
+
+function safeStringEqual(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
 
 interface AttemptRecord {
   attempts: number;
@@ -53,14 +60,22 @@ export async function adminLogin(pin: string, username: string = 'admin') {
     };
   }
 
-  const MASTER_PIN = (process.env.ADMIN_PIN || 'adorous2026').trim();
-  const MASTER_USERNAME = (process.env.ADMIN_USER || 'admin').trim().toLowerCase();
+  const MASTER_PIN = (process.env.ADMIN_PIN || '').trim();
+  const MASTER_USERNAME = (process.env.ADMIN_USER || '').trim().toLowerCase();
 
-  const cleanUser = username.trim().toLowerCase();
-  const cleanPin = pin.trim();
+  if (!MASTER_PIN || !MASTER_USERNAME) {
+    console.error('[adminLogin] Security refusal: ADMIN_USER or ADMIN_PIN is not configured in environment.');
+    return {
+      success: false,
+      error: 'Admin terminal is temporarily unavailable: server credentials are not configured.',
+    };
+  }
 
-  const isValidUser = cleanUser === MASTER_USERNAME || cleanUser === 'atelier@adorous.com';
-  const isValidPin = cleanPin === MASTER_PIN;
+  const cleanUser = (username || '').trim().toLowerCase();
+  const cleanPin = (pin || '').trim();
+
+  const isValidUser = safeStringEqual(cleanUser, MASTER_USERNAME);
+  const isValidPin = safeStringEqual(cleanPin, MASTER_PIN);
 
   if (isValidUser && isValidPin) {
     // Reset rate limiter on successful authentication

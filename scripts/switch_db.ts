@@ -45,7 +45,14 @@ if (fs.existsSync(envPath)) {
 
   let pgUrl = currentPgMatch ? currentPgMatch[1].trim() : (currentDbUrlMatch && currentDbUrlMatch[1].startsWith('postgres') ? currentDbUrlMatch[1].trim() : '');
   let pgPooledUrl = currentPgPooledMatch ? currentPgPooledMatch[1].trim() : (currentPooledMatch ? currentPooledMatch[1].trim() : '');
-  let mysqlUrl = currentMysqlMatch ? currentMysqlMatch[1].trim() : 'mysql://u898063716_sahil:iamastudentofruetECE23@srv787.hstgr.io:3306/u898063716_AF_18nov26';
+  let mysqlUrl = currentMysqlMatch ? currentMysqlMatch[1].trim() : (process.env.MYSQL_DATABASE_URL || '').trim();
+
+  if (isMysql && !mysqlUrl) {
+    throw new Error('Missing MYSQL_DATABASE_URL in .env. Refusing to use hardcoded credentials.');
+  }
+  if (!isMysql && !pgUrl) {
+    throw new Error('Missing POSTGRES_DATABASE_URL in .env.');
+  }
 
   // Construct updated .env
   const lines = envContent.split('\n');

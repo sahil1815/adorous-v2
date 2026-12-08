@@ -3,8 +3,15 @@ import crypto from 'crypto';
 import { SignJWT, jwtVerify } from 'jose';
 
 const CUSTOMER_COOKIE_NAME = 'adorous_customer_token';
-const CUSTOMER_SECRET = process.env.CUSTOMER_JWT_SECRET || process.env.JWT_SECRET || 'adorous-luxury-customer-session-secret-2026';
-const encodedKey = new TextEncoder().encode(CUSTOMER_SECRET);
+const CUSTOMER_TOKEN_AUDIENCE = 'adorous-customer';
+
+function getCustomerSecretKey(): Uint8Array | null {
+  const rawSecret = (process.env.CUSTOMER_JWT_SECRET || process.env.JWT_SECRET || '').trim();
+  if (!rawSecret || rawSecret.length < 32) {
+    return null;
+  }
+  return new TextEncoder().encode(`customer:${rawSecret}`);
+}
 
 export interface CustomerTokenPayload {
   sub: string; // CustomerUser ID
@@ -34,16 +41,29 @@ export function verifyPassword(password: string, combinedHash: string): boolean 
 
 // ── Customer JWT Session ──
 export async function signCustomerToken(payload: CustomerTokenPayload): Promise<string> {
+  const encodedKey = getCustomerSecretKey();
+  if (!encodedKey) {
+    throw new Error('Server configuration error: CUSTOMER_JWT_SECRET (or JWT_SECRET) must be set and at least 32 characters long.');
+  }
+
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: 'HS256' })
+    .setAudience(CUSTOMER_TOKEN_AUDIENCE)
     .setIssuedAt()
     .setExpirationTime('30d')
     .sign(encodedKey);
 }
 
 export async function verifyCustomerToken(token: string): Promise<CustomerTokenPayload | null> {
+  if (!token) return null;
+  const encodedKey = getCustomerSecretKey();
+  if (!encodedKey) return null;
+
   try {
-    const { payload } = await jwtVerify(token, encodedKey, { algorithms: ['HS256'] });
+    const { payload } = await jwtVerify(token, encodedKey, {
+      algorithms: ['HS256'],
+      audience: CUSTOMER_TOKEN_AUDIENCE,
+    });
     if (!payload || !payload.sub || typeof payload.sub !== 'string') return null;
     return {
       sub: payload.sub,

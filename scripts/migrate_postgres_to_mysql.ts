@@ -2,9 +2,10 @@ import { PrismaClient } from '@prisma/client';
 import fs from 'fs';
 import path from 'path';
 
-const mysqlUrl =
-  process.env.MYSQL_DATABASE_URL ||
-  'mysql://u898063716_sahil:iamastudentofruetECE23@srv787.hstgr.io:3306/u898063716_AF_18nov26';
+const mysqlUrl = (process.env.MYSQL_DATABASE_URL || '').trim();
+if (!mysqlUrl) {
+  throw new Error('Missing MYSQL_DATABASE_URL environment variable. Configure it in .env before migrating.');
+}
 
 const prisma = new PrismaClient({
   datasources: {
