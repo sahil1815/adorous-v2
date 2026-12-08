@@ -18,6 +18,7 @@ import {
   Loader2,
   PauseCircle,
   PlayCircle,
+  PenLine,
 } from 'lucide-react';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/formatPrice';
@@ -39,6 +40,10 @@ interface InventoryProductCardProps {
   isProductHidden: boolean;
   onToggleVisibility: (prod: Product, targetHidden: boolean) => void;
   isTogglingVisibility: boolean;
+  // Custom Instructions Show/Hide
+  hasCustomNote: boolean;
+  onToggleCustomNote: (prod: Product, targetEnabled: boolean) => void;
+  isTogglingCustomNote: boolean;
   // Badges
   onToggleBadge: (prod: Product, badgeKey: 'isNewDrop' | 'isBestseller') => void;
   // Inline Price Editing
@@ -75,6 +80,9 @@ export default function InventoryProductCard({
   isProductHidden,
   onToggleVisibility,
   isTogglingVisibility,
+  hasCustomNote,
+  onToggleCustomNote,
+  isTogglingCustomNote,
   onToggleBadge,
   isEditingPrice,
   onStartEditPrice,
@@ -170,6 +178,12 @@ export default function InventoryProductCard({
               <span className="text-[10px] px-2 py-0.5 rounded-xs bg-emerald-950/40 text-emerald-300/90 border border-emerald-800/30 flex items-center gap-1 font-medium">
                 <Eye className="w-2.5 h-2.5" />
                 Live on Store
+              </span>
+            )}
+            {hasCustomNote && (
+              <span className="text-[10px] px-2 py-0.5 rounded-xs bg-gold/15 text-gold-light border border-gold/35 flex items-center gap-1 font-medium">
+                <PenLine className="w-2.5 h-2.5 text-gold" />
+                Custom Note ON
               </span>
             )}
             {(() => {
@@ -413,6 +427,30 @@ export default function InventoryProductCard({
               <span>Hide</span>
             </>
           )}
+        </button>
+
+        {/* Quick Custom Instructions 1-Click Show/Hide Toggle */}
+        <button
+          type="button"
+          onClick={() => onToggleCustomNote(product, !hasCustomNote)}
+          disabled={isTogglingCustomNote}
+          className={`px-2.5 py-1.5 border rounded-xs text-[11px] transition-colors flex items-center space-x-1.5 disabled:opacity-50 cursor-pointer ${
+            hasCustomNote
+              ? 'bg-gold/15 hover:bg-gold/25 border-gold/50 text-gold-light font-semibold'
+              : 'bg-[#222222] hover:bg-[#2A2A2A] border-white/10 text-paper/60 hover:text-paper'
+          }`}
+          title={
+            hasCustomNote
+              ? 'Custom instructions box is SHOWN on PDP & Cart. Click to hide.'
+              : 'Custom instructions box is HIDDEN. Click to show on PDP & Cart.'
+          }
+        >
+          {isTogglingCustomNote ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-gold" />
+          ) : (
+            <PenLine className={`w-3.5 h-3.5 ${hasCustomNote ? 'text-gold' : 'text-paper/50'}`} />
+          )}
+          <span>{hasCustomNote ? 'Note: ON' : 'Note: OFF'}</span>
         </button>
 
         {/* Ribbon Badges Toggles */}

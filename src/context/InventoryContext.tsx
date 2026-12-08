@@ -15,6 +15,15 @@ export interface ProductOverride {
   discountType?: 'percent' | 'flat';
   discountEnabled?: boolean;
   isHidden?: boolean;
+  hasCustomNote?: boolean;
+  customNotePrompt?: string | null;
+}
+
+export interface CustomNoteSyncItem {
+  id: string;
+  slug: string;
+  hasCustomNote: boolean;
+  customNotePrompt: string | null;
 }
 
 export interface DiscountSyncItem {
@@ -46,6 +55,8 @@ interface InventoryContextType {
     discountEnabled?: boolean
   ) => void;
   applyDiscountUpdates: (updates: DiscountSyncItem[]) => void;
+  updateProductCustomNote: (productId: string, hasCustomNote: boolean, customNotePrompt?: string | null) => void;
+  applyCustomNoteUpdates: (updates: CustomNoteSyncItem[]) => void;
   updateProductVisibility: (productId: string, isHidden: boolean) => void;
   resetInventoryOverrides: () => void;
   getEffectiveProduct: (product: Product) => Product;
@@ -196,6 +207,8 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       delete cleaned.discount;
       delete cleaned.discountType;
       delete cleaned.discountEnabled;
+      delete cleaned.hasCustomNote;
+      delete cleaned.customNotePrompt;
       nextOverrides[updatedProd.id] = cleaned;
       saveOverrides(nextOverrides);
     }
@@ -347,6 +360,101 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const updateProductCustomNote = (
+    productId: string,
+    hasCustomNote: boolean,
+    customNotePrompt?: string | null
+  ) => {
+    const current = overrides[productId] || { stockStatus: 'in_stock' };
+    saveOverrides({
+      ...overrides,
+      [productId]: {
+        ...current,
+        hasCustomNote,
+        ...(customNotePrompt !== undefined ? { customNotePrompt } : {}),
+      },
+    });
+
+    if (customProducts.some((p) => p.id === productId || p.slug === productId)) {
+      const updated = customProducts.map((p) =>
+        p.id === productId || p.slug === productId
+          ? {
+              ...p,
+              hasCustomNote,
+              ...(customNotePrompt !== undefined ? { customNotePrompt } : {}),
+            }
+          : p
+      );
+      saveCustomProducts(updated);
+    }
+
+    setDbProducts((prev) => {
+      if (!prev) return prev;
+      return prev.map((p) =>
+        p.id === productId || p.slug === productId
+          ? {
+              ...p,
+              hasCustomNote,
+              ...(customNotePrompt !== undefined ? { customNotePrompt } : {}),
+            }
+          : p
+      );
+    });
+  };
+
+  const applyCustomNoteUpdates = (updates: CustomNoteSyncItem[]) => {
+    if (!updates || updates.length === 0) return;
+    const byId = new Map<string, CustomNoteSyncItem>();
+    const bySlug = new Map<string, CustomNoteSyncItem>();
+    updates.forEach((u) => {
+      byId.set(u.id, u);
+      if (u.slug) bySlug.set(u.slug, u);
+    });
+
+    const nextOverrides = { ...overrides };
+    let overridesChanged = false;
+    for (const u of updates) {
+      if (nextOverrides[u.id]) {
+        const cleaned = { ...nextOverrides[u.id] };
+        delete cleaned.hasCustomNote;
+        delete cleaned.customNotePrompt;
+        nextOverrides[u.id] = cleaned;
+        overridesChanged = true;
+      }
+    }
+    if (overridesChanged) {
+      saveOverrides(nextOverrides);
+    }
+
+    if (customProducts.length > 0) {
+      let customChanged = false;
+      const updatedCustom = customProducts.map((p) => {
+        const match = byId.get(p.id) || bySlug.get(p.slug);
+        if (!match) return p;
+        customChanged = true;
+        return {
+          ...p,
+          hasCustomNote: match.hasCustomNote,
+          customNotePrompt: match.customNotePrompt,
+        };
+      });
+      if (customChanged) saveCustomProducts(updatedCustom);
+    }
+
+    setDbProducts((prev) => {
+      if (!prev) return prev;
+      return prev.map((p) => {
+        const match = byId.get(p.id) || bySlug.get(p.slug);
+        if (!match) return p;
+        return {
+          ...p,
+          hasCustomNote: match.hasCustomNote,
+          customNotePrompt: match.customNotePrompt,
+        };
+      });
+    });
+  };
+
   const updateProductVisibility = (productId: string, isHidden: boolean) => {
     const current = overrides[productId] || { stockStatus: 'in_stock' };
     saveOverrides({
@@ -403,6 +511,8 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         inStock: override.stockStatus !== 'sold_out',
         stockQty: override.stockStatus === 'sold_out' ? 0 : product.stockQty,
         isHidden: override.isHidden !== undefined ? override.isHidden : product.isHidden,
+        hasCustomNote: override.hasCustomNote !== undefined ? override.hasCustomNote : product.hasCustomNote,
+        customNotePrompt: override.customNotePrompt !== undefined ? override.customNotePrompt : product.customNotePrompt,
       };
     }
 
@@ -510,6 +620,8 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         updateProductBadges,
         updateProductPrice,
         applyDiscountUpdates,
+        updateProductCustomNote,
+        applyCustomNoteUpdates,
         updateProductVisibility,
         resetInventoryOverrides,
         getEffectiveProduct,

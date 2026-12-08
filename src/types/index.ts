@@ -41,8 +41,8 @@ export interface Product {
   sizes?: string[]; // Sizing for churi (e.g. 2-4, 2-6, 2-8)
   allowMultipleColors?: boolean; // For churi: allow selecting multiple colors in one order
   allowMultipleSizes?: boolean; // For churi: allow selecting multiple sizes in one order
-  hasCustomNote?: boolean; // For churi: allow extra field for customer custom notes / wrist sizing
-  customNotePrompt?: string | null; // For churi: custom placeholder or label for extra note field
+  hasCustomNote?: boolean; // Allow customer custom instructions / order note on PDP & Cart
+  customNotePrompt?: string | null; // Plain prompt or JSON envelope ({ title, prompt }) for custom instructions field
   hasSetPricing?: boolean; // For churi: allow set / bundle tier pricing
   setPricingBanner?: string | null; // For churi: promo highlight banner text, e.g. '২৪ সেটের ক্ষেত্রে প্রতি সেটের প্রাইস ৮০ টাকা'
   setTiers?: BangleSetTier[] | any; // For churi: list of configured set tiers

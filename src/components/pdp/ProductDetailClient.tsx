@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useId } from 'react';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -46,6 +46,10 @@ import {
   PenLine
 } from 'lucide-react';
 import { resolveTrustPolicy, ResolvedTrustPolicy } from '@/lib/trustPolicies';
+import {
+  parseCustomNoteConfig,
+  CUSTOM_NOTE_MAX_LENGTH,
+} from '@/lib/customInstructions';
 
 interface ProductDetailClientProps {
   product: Product;
@@ -109,7 +113,10 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
     ? (product.allowMultipleColors !== false && (product.colorways?.length || 0) > 1)
     : ((product.colorways?.length || 0) > 1);
   const isMultiSizeAllowed = isChuri && Boolean(product.allowMultipleSizes);
-  const showCustomNoteField = isChuri && Boolean(product.hasCustomNote);
+  const customNoteConfig = useMemo(() => parseCustomNoteConfig(product), [product]);
+  const showCustomNoteField = customNoteConfig.enabled;
+  const customNoteFieldId = useId();
+  const customNoteHintId = useId();
 
   // Set / Tiered Pricing
   const hasSetPricing = isChuri && Boolean(product.hasSetPricing && Array.isArray(product.setTiers) && product.setTiers.length > 0);
@@ -1591,31 +1598,50 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                 )}
               </div>
 
-              {/* Extra Information / Custom Wrist Note (Only when product.hasCustomNote === true) */}
+              {/* Extra Information / Custom Instructions (Controlled per-product from Admin Panel) */}
               {showCustomNoteField && (
                 <div className="mt-3.5 p-3.5 sm:p-4 bg-sand/40 border border-gold/40 rounded-sm space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 font-semibold text-ink text-xs sm:text-sm">
-                      <PenLine className="w-3.5 h-3.5 text-gold-deep" />
-                      <span>Custom Instructions / Wrist Note</span>
-                    </div>
-                    <span className="text-[10px] text-text-muted uppercase tracking-wider font-mono">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label
+                      htmlFor={customNoteFieldId}
+                      className="flex items-center gap-1.5 font-semibold text-ink text-xs sm:text-sm cursor-pointer"
+                    >
+                      <PenLine className="w-3.5 h-3.5 text-gold-deep shrink-0" />
+                      <span>{customNoteConfig.title}</span>
+                    </label>
+                    <span className="text-[10px] text-text-muted uppercase tracking-wider font-mono shrink-0">
                       Optional
                     </span>
                   </div>
-                  <p className="text-[11px] text-text-muted leading-tight">
-                    {product.customNotePrompt || 'Need a custom size (e.g. 2-5, 58mm wrist) or specific color mix? Enter your instructions below.'}
+                  <p id={customNoteHintId} className="text-[11px] text-text-muted leading-tight">
+                    {customNoteConfig.prompt}
                   </p>
                   <div className="relative">
                     <textarea
+                      id={customNoteFieldId}
+                      aria-describedby={customNoteHintId}
                       value={customNote}
-                      onChange={(e) => setCustomNote(e.target.value.slice(0, 300))}
-                      placeholder={product.customNotePrompt || 'E.g., 2 bangles in 2-4 and 2 bangles in 2-6 for my sister, or 58mm wrist circumference...'}
+                      onChange={(e) => setCustomNote(e.target.value.slice(0, CUSTOM_NOTE_MAX_LENGTH))}
+                      placeholder={customNoteConfig.placeholder}
                       rows={2}
-                      className="w-full bg-paper border border-line rounded-[3px] p-2 text-xs text-ink placeholder-text-muted/60 focus:border-gold-deep focus:ring-1 focus:ring-gold-deep focus:outline-none transition-all resize-none"
+                      maxLength={CUSTOM_NOTE_MAX_LENGTH}
+                      className="w-full bg-paper border border-line rounded-[3px] p-2 text-xs text-ink placeholder-text-muted/60 focus:border-gold-deep focus:ring-1 focus:ring-gold-deep focus:outline-none transition-all [field-sizing:content] min-h-[3.5rem] max-h-[10rem]"
                     />
-                    <div className="text-right text-[10px] text-text-muted/70 font-mono mt-0.5">
-                      {customNote.length} / 300
+                    <div className="flex items-center justify-between text-[10px] text-text-muted/70 font-mono mt-0.5">
+                      {customNote.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setCustomNote('')}
+                          className="text-text-muted hover:text-ink underline font-sans cursor-pointer"
+                        >
+                          Clear note
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      <span className="tabular-nums">
+                        {customNote.length} / {CUSTOM_NOTE_MAX_LENGTH}
+                      </span>
                     </div>
                   </div>
                 </div>

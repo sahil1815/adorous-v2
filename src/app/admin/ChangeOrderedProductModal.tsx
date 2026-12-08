@@ -51,6 +51,7 @@ export default function ChangeOrderedProductModal({
   const [selectedColor, setSelectedColor] = useState<Colorway | null>(null);
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedSet, setSelectedSet] = useState<string>('');
+  const [customNoteInput, setCustomNoteInput] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
   const [unitPrice, setUnitPrice] = useState<number>(0);
   const [shippingFee, setShippingFee] = useState<number>(0);
@@ -67,6 +68,7 @@ export default function ChangeOrderedProductModal({
     setSearchQuery('');
     setSelectedCategory('all');
     setQuantity(targetItem.quantity || 1);
+    setCustomNoteInput((targetItem as any).customNote || '');
     setShippingFee(order.shippingFee ?? 0);
     setCustomTotalInput('');
 
@@ -271,7 +273,7 @@ export default function ChangeOrderedProductModal({
         customUnitPrice: unitPrice,
         customShippingFee: shippingFee,
         customGrandTotal: finalGrandTotal,
-        customNote: (targetItem as any).customNote || undefined,
+        customNote: customNoteInput.trim(),
       });
 
       if (!res.success) {
@@ -647,6 +649,21 @@ export default function ChangeOrderedProductModal({
                       className="w-full h-8 px-2.5 bg-[#222] border border-white/20 rounded-xs text-xs font-semibold text-gold-light focus:outline-none focus:border-gold"
                     />
                   </div>
+                </div>
+
+                {/* Custom Instructions / Customer Note */}
+                <div className="pt-1">
+                  <label className="text-[11px] uppercase tracking-wider text-paper/70 font-semibold block mb-1">
+                    Custom Instructions / Customer Note:
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={300}
+                    value={customNoteInput}
+                    onChange={(e) => setCustomNoteInput(e.target.value.slice(0, 300))}
+                    placeholder="Optional customer note, sizing, or personalization instructions..."
+                    className="w-full px-2.5 py-1.5 bg-[#222] border border-white/20 rounded-xs text-xs text-paper placeholder:text-paper/35 focus:outline-none focus:border-gold resize-none"
+                  />
                 </div>
               </div>
             </div>

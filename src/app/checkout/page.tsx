@@ -18,6 +18,7 @@ import { type PaymentSettingsData, DEFAULT_PAYMENT_SETTINGS } from '@/lib/paymen
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
 import { canUseNextImage } from '@/lib/imageOptimization';
+import CartItemNoteEditor from '@/components/cart/CartItemNoteEditor';
 import {
   event as trackFbEvent,
   updateAdvancedMatching,
@@ -50,7 +51,7 @@ import {
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { items, subtotal, clearCart, updateQuantity, removeItem, addItem, updateItemColor, refreshCart, hasOutOfStockItems } = useCart();
+  const { items, subtotal, clearCart, updateQuantity, removeItem, addItem, updateItemColor, updateItemNote, refreshCart, hasOutOfStockItems } = useCart();
   const { validateCoupon, recordCouponUsage } = useCoupons();
   const { customer } = useCustomerAuth();
   const { isOfferActive, discountPercent, calculateDiscount, calculateCompareDiscount, markUsed, settings } = useNewVisitorOffer();
@@ -1054,13 +1055,21 @@ export default function CheckoutPage() {
 
                             {item.selectedSize && <span>· Size {item.selectedSize}</span>}
 
-                            {/* Customer Custom Note */}
-                            {item.customNote && (
-                              <div className="w-full text-[10px] text-ink/80 bg-sand/60 px-1.5 py-0.5 rounded border border-gold/30 flex items-start gap-1 my-0.5">
-                                <span className="font-semibold text-gold-deep shrink-0">Note:</span>
-                                <span className="italic line-clamp-1">"{item.customNote}"</span>
-                              </div>
-                            )}
+                            {/* Customer Custom Instructions / Order Note (Add or Edit at Checkout) */}
+                            <CartItemNoteEditor
+                              item={item}
+                              compact
+                              onSaveNote={(newNote) =>
+                                updateItemNote(
+                                  item.product.id,
+                                  item.selectedColor.id,
+                                  newNote,
+                                  item.selectedSize,
+                                  item.customNote,
+                                  item.selectedSet
+                                )
+                              }
+                            />
 
                             {/* + Add another color */}
                             {(() => {

@@ -1221,6 +1221,188 @@ export async function deleteProductAction(productIdOrSlug: string) {
   }
 }
 
+export async function toggleProductCustomNoteAction(
+  productIdOrSlug: string,
+  hasCustomNote: boolean,
+  customNotePrompt?: string | null
+) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
+  try {
+    if (!process.env.DATABASE_URL) {
+      return { success: true, hasCustomNote, customNotePrompt: customNotePrompt ?? null };
+    }
+
+    const existing = await prisma.product.findFirst({
+      where: {
+        OR: [
+          { id: productIdOrSlug },
+          { slug: productIdOrSlug.trim().toLowerCase() },
+        ],
+      },
+    });
+
+    if (!existing) return { success: false, error: 'Product not found' };
+
+    const updateData: { hasCustomNote: boolean; customNotePrompt?: string | null } = {
+      hasCustomNote: Boolean(hasCustomNote),
+    };
+    if (customNotePrompt !== undefined) {
+      updateData.customNotePrompt = customNotePrompt?.trim() || null;
+    }
+
+    const updated = await prisma.product.update({
+      where: { id: existing.id },
+      data: updateData,
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        category: true,
+        hasCustomNote: true,
+        customNotePrompt: true,
+      },
+    });
+
+    revalidateCataloguePaths(new Set([updated.category]), [
+      `/${updated.category}/${updated.slug}`,
+    ]);
+
+    return {
+      success: true,
+      productId: updated.id,
+      productName: updated.name,
+      hasCustomNote: updated.hasCustomNote,
+      customNotePrompt: updated.customNotePrompt,
+    };
+  } catch (error: any) {
+    console.error('[toggleProductCustomNoteAction] Error:', error);
+    return { success: false, error: error?.message || 'Failed to update custom instructions setting' };
+  }
+}
+
+export interface CustomNoteUpdateSummary {
+  id: string;
+  slug: string;
+  hasCustomNote: boolean;
+  customNotePrompt: string | null;
+}
+
+export interface BulkCustomNoteUpdateInput {
+  action: 'enable' | 'disable';
+  category?: string;
+  productIds?: string[];
+  customNotePrompt?: string | null;
+  overwriteExistingPrompts?: boolean;
+}
+
+export async function bulkUpdateCustomInstructionsAction(
+  input: BulkCustomNoteUpdateInput
+): Promise<{
+  success: boolean;
+  updatedCount?: number;
+  updatedProducts?: CustomNoteUpdateSummary[];
+  error?: string;
+}> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
+  try {
+    if (!process.env.DATABASE_URL) {
+      return { success: false, error: 'No DATABASE_URL configured' };
+    }
+
+    const whereClause: any = {};
+    if (Array.isArray(input.productIds) && input.productIds.length > 0) {
+      whereClause.id = { in: input.productIds };
+    } else if (input.category && input.category !== 'all') {
+      if (input.category === 'more') {
+        whereClause.category = { in: ['more', 'umbrellas'] };
+      } else {
+        whereClause.category = input.category;
+      }
+    }
+
+    const candidates = await prisma.product.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        slug: true,
+        category: true,
+        hasCustomNote: true,
+        customNotePrompt: true,
+      },
+    });
+
+    const targetEnabled = input.action === 'enable';
+    const nextPromptValue =
+      input.customNotePrompt !== undefined
+        ? (input.customNotePrompt?.trim() || null)
+        : undefined;
+
+    const updates = candidates
+      .map((p) => {
+        let resolvedPrompt = p.customNotePrompt ?? null;
+        if (targetEnabled && nextPromptValue !== undefined) {
+          if (input.overwriteExistingPrompts || !p.customNotePrompt) {
+            resolvedPrompt = nextPromptValue;
+          }
+        }
+        const changed =
+          Boolean(p.hasCustomNote) !== targetEnabled ||
+          resolvedPrompt !== (p.customNotePrompt ?? null);
+        if (!changed) return null;
+        return {
+          id: p.id,
+          slug: p.slug,
+          category: p.category,
+          hasCustomNote: targetEnabled,
+          customNotePrompt: resolvedPrompt,
+        };
+      })
+      .filter((u): u is NonNullable<typeof u> => Boolean(u));
+
+    if (updates.length === 0) {
+      return { success: true, updatedCount: 0, updatedProducts: [] };
+    }
+
+    await prisma.$transaction(
+      updates.map((u) =>
+        prisma.product.update({
+          where: { id: u.id },
+          data: {
+            hasCustomNote: u.hasCustomNote,
+            customNotePrompt: u.customNotePrompt,
+          },
+        })
+      )
+    );
+
+    const categories = new Set<string>(updates.map((u) => u.category));
+    const slugPaths = updates.map((u) => `/${u.category}/${u.slug}`);
+    revalidateCataloguePaths(categories, slugPaths);
+
+    return {
+      success: true,
+      updatedCount: updates.length,
+      updatedProducts: updates.map((u) => ({
+        id: u.id,
+        slug: u.slug,
+        hasCustomNote: u.hasCustomNote,
+        customNotePrompt: u.customNotePrompt,
+      })),
+    };
+  } catch (error: any) {
+    console.error('[bulkUpdateCustomInstructionsAction] Error:', error);
+    return { success: false, error: error?.message || 'Failed to bulk update custom instructions' };
+  }
+}
+
 export async function toggleProductVisibilityAction(productIdOrSlug: string, isHidden: boolean) {
   const session = await verifyAdminSession();
   if (!session) {
@@ -1321,6 +1503,17 @@ export async function duplicateProductAction(productIdOrSlug: string) {
         featuredRank: 1,
         seoKeywords: original.seoKeywords,
         isHidden: false,
+        sizes: (original as any).sizes ?? [],
+        allowMultipleColors: original.allowMultipleColors,
+        allowMultipleSizes: original.allowMultipleSizes,
+        hasCustomNote: original.hasCustomNote,
+        customNotePrompt: original.customNotePrompt,
+        hasSetPricing: original.hasSetPricing,
+        setPricingBanner: original.setPricingBanner,
+        setTiers: (original as any).setTiers ?? [],
+        showSetPriceInButtons: original.showSetPriceInButtons,
+        actualPricePosition: original.actualPricePosition,
+        unitPriceHeaderPrompt: original.unitPriceHeaderPrompt,
         details: {
           create: original.details.map((d) => ({ text: d.text })),
         },
@@ -1363,6 +1556,7 @@ export interface SyncedCartProduct {
   id: string;
   slug: string;
   name: string;
+  category?: string;
   price: number;
   originalPrice: number | null;
   discount: number | null;
@@ -1370,6 +1564,8 @@ export interface SyncedCartProduct {
   discountEnabled: boolean;
   inStock: boolean;
   stockQty: number | null;
+  hasCustomNote: boolean;
+  customNotePrompt: string | null;
   featuredImage: string;
   colorways: Array<{
     id: string;
@@ -1408,6 +1604,7 @@ export async function syncCartProductsAction(
           id: p.id,
           slug: p.slug,
           name: p.name,
+          category: p.category,
           price: Math.round(Number(p.price) || 0),
           originalPrice: p.originalPrice !== null && p.originalPrice !== undefined ? Math.round(Number(p.originalPrice)) : null,
           discount: p.discount !== null && p.discount !== undefined ? Math.round(Number(p.discount)) : null,
@@ -1415,6 +1612,8 @@ export async function syncCartProductsAction(
           discountEnabled: (p as any).discountEnabled !== false,
           inStock: isOverallInStock,
           stockQty: p.stockQty,
+          hasCustomNote: Boolean(p.hasCustomNote),
+          customNotePrompt: p.customNotePrompt ?? null,
           featuredImage: p.featuredImage || '',
           colorways: (p.colorways || []).map((c) => ({
             id: c.id,
@@ -1438,6 +1637,7 @@ export async function syncCartProductsAction(
         id: p.id,
         slug: p.slug,
         name: p.name,
+        category: p.category,
         price: Math.round(Number(p.price) || 0),
         originalPrice: p.originalPrice ? Math.round(Number(p.originalPrice)) : null,
         discount: p.discount ? Math.round(Number(p.discount)) : null,
@@ -1445,6 +1645,8 @@ export async function syncCartProductsAction(
         discountEnabled: (p as any).discountEnabled !== false,
         inStock: isOverallInStock,
         stockQty: (p as any).stockQty ?? null,
+        hasCustomNote: Boolean(p.hasCustomNote),
+        customNotePrompt: p.customNotePrompt ?? null,
         featuredImage: p.featuredImage || '',
         colorways: (p.colorways || []).map((c) => ({
           id: c.id,

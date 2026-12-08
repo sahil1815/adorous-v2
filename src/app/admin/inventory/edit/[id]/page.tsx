@@ -14,7 +14,12 @@ import CraftSpecificationsEditor from '@/components/admin/CraftSpecificationsEdi
 import BangleSizingEditor, { DEFAULT_BANGLE_SIZES } from '@/components/admin/BangleSizingEditor';
 import BangleSetPricingEditor, { DEFAULT_CHURI_SET_TIERS } from '@/components/admin/BangleSetPricingEditor';
 import ProductTrustPolicyEditor from '@/components/admin/ProductTrustPolicyEditor';
+import ProductCustomInstructionsEditor from '@/components/admin/ProductCustomInstructionsEditor';
 import ProductPricingEditor from '@/components/admin/inventory/ProductPricingEditor';
+import {
+  parseCustomNoteConfig,
+  serializeCustomNoteConfig,
+} from '@/lib/customInstructions';
 import {
   ArrowLeft, Sparkles, Upload, Image as ImageIcon, CheckCircle2, AlertCircle,
   Plus, Trash2, ShieldAlert, Tag, Loader2, Package, Infinity, Star, Layers, Palette, X,
@@ -96,7 +101,8 @@ export default function EditProductPage() {
   const [allowMultipleColors, setAllowMultipleColors] = useState(true);
   const [allowMultipleSizes, setAllowMultipleSizes] = useState(false);
   const [hasCustomNote, setHasCustomNote] = useState(false);
-  const [customNotePrompt, setCustomNotePrompt] = useState('Custom wrist measurement (mm), size breakdown, or special instructions...');
+  const [customNoteTitle, setCustomNoteTitle] = useState('');
+  const [customNotePrompt, setCustomNotePrompt] = useState('');
 
   // Set / Tiered Pricing
   const [hasSetPricing, setHasSetPricing] = useState(false);
@@ -193,10 +199,10 @@ export default function EditProductPage() {
       }
       setAllowMultipleColors(product.allowMultipleColors !== undefined ? Boolean(product.allowMultipleColors) : true);
       setAllowMultipleSizes(Boolean(product.allowMultipleSizes));
-      setHasCustomNote(Boolean(product.hasCustomNote));
-      if (product.customNotePrompt) {
-        setCustomNotePrompt(product.customNotePrompt);
-      }
+      const parsedCustomNote = parseCustomNoteConfig(product as any);
+      setHasCustomNote(parsedCustomNote.enabled);
+      setCustomNoteTitle(parsedCustomNote.customTitle);
+      setCustomNotePrompt(parsedCustomNote.customPrompt);
       setHasSetPricing(Boolean((product as any).hasSetPricing));
       if ((product as any).setPricingBanner) {
         setSetPricingBanner((product as any).setPricingBanner);
@@ -415,6 +421,12 @@ export default function EditProductPage() {
     const numDiscount = discount !== '' && Number(discount) > 0 ? Number(discount) : null;
     const finalPricing = calculateSellingPrice(numBasePrice, numDiscount, discountType, discountEnabled);
 
+    const serializedCustomNotePrompt = serializeCustomNoteConfig({
+      title: customNoteTitle,
+      prompt: customNotePrompt,
+      category,
+    });
+
     const res = await updateProductAction(productId, {
       name: name.trim(),
       slug,
@@ -436,8 +448,8 @@ export default function EditProductPage() {
       sizes: category === 'churi' && includeSizes ? customSizes : [],
       allowMultipleColors: category === 'churi' ? allowMultipleColors : true,
       allowMultipleSizes: category === 'churi' ? Boolean(includeSizes && allowMultipleSizes) : false,
-      hasCustomNote: category === 'churi' ? hasCustomNote : false,
-      customNotePrompt: category === 'churi' && hasCustomNote ? customNotePrompt.trim() : null,
+      hasCustomNote,
+      customNotePrompt: serializedCustomNotePrompt,
       hasSetPricing: category === 'churi' ? hasSetPricing : false,
       setPricingBanner: category === 'churi' && hasSetPricing ? setPricingBanner.trim() : null,
       setTiers: category === 'churi' && hasSetPricing ? setTiers : [],
@@ -504,8 +516,8 @@ export default function EditProductPage() {
       sizes: category === 'churi' && includeSizes ? customSizes : [],
       allowMultipleColors: category === 'churi' ? allowMultipleColors : true,
       allowMultipleSizes: category === 'churi' ? Boolean(includeSizes && allowMultipleSizes) : false,
-      hasCustomNote: category === 'churi' ? hasCustomNote : false,
-      customNotePrompt: category === 'churi' && hasCustomNote ? customNotePrompt.trim() : null,
+      hasCustomNote,
+      customNotePrompt: serializedCustomNotePrompt,
       hasSetPricing: category === 'churi' ? hasSetPricing : false,
       setPricingBanner: category === 'churi' && hasSetPricing ? setPricingBanner.trim() : null,
       setTiers: category === 'churi' && hasSetPricing ? setTiers : [],
@@ -857,15 +869,15 @@ export default function EditProductPage() {
                   <Sparkles className="w-5 h-5 text-gold shrink-0" />
                   <div>
                     <h3 className="text-sm font-bold text-white tracking-wide">
-                      Churi Ordering & Customization Suite
+                      Churi Ordering &amp; Customization Suite
                     </h3>
                     <p className="text-[12px] text-paper/60">
-                      Configure multi-color, multi-size, and custom wrist note options for this bangles collection.
+                      Configure multi-color, multi-size, and set tier pricing options for this bangles collection.
                     </p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* 1. Multi-Color Toggle */}
                   <div className={`p-4 rounded-xs border transition-all ${
                     allowMultipleColors
@@ -904,46 +916,9 @@ export default function EditProductPage() {
                     sizes={customSizes}
                     onSizesChange={setCustomSizes}
                   />
-
-                  {/* 3. Custom Note / Extra Field */}
-                  <div className={`p-4 rounded-xs border transition-all ${
-                    hasCustomNote
-                      ? 'bg-gold/10 border-gold/50 shadow-xs'
-                      : 'bg-[#141414] border-white/10'
-                  }`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-xs font-bold text-white block">3. Extra Info Field</span>
-                        <span className="text-[11px] text-paper/60 leading-snug block mt-0.5">
-                          Show custom note / wrist size text box for customer instructions
-                        </span>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={hasCustomNote}
-                        onChange={(e) => setHasCustomNote(e.target.checked)}
-                        className="rounded-xs text-gold focus:ring-gold bg-[#1C1C1C] border-white/20 mt-0.5 h-4 w-4 cursor-pointer"
-                      />
-                    </div>
-
-                    {hasCustomNote && (
-                      <div className="mt-3 pt-3 border-t border-gold/20 space-y-1.5">
-                        <label className="text-[10px] uppercase tracking-wider text-paper/70 font-semibold block">
-                          Field Placeholder / Note Prompt:
-                        </label>
-                        <input
-                          type="text"
-                          value={customNotePrompt}
-                          onChange={(e) => setCustomNotePrompt(e.target.value)}
-                          placeholder="E.g. Custom wrist measurement (mm), size breakdown..."
-                          className="w-full bg-[#1C1C1C] border border-white/20 rounded-xs px-2.5 py-1 text-xs text-paper placeholder-paper/30 focus:border-gold focus:outline-none"
-                        />
-                      </div>
-                    )}
-                  </div>
                 </div>
 
-                {/* 4. Bangle Set / Quantity Tier Pricing */}
+                {/* 3. Bangle Set / Quantity Tier Pricing */}
                 <BangleSetPricingEditor
                   hasSetPricing={hasSetPricing}
                   onHasSetPricingChange={setHasSetPricing}
@@ -960,6 +935,19 @@ export default function EditProductPage() {
                 />
               </div>
             )}
+
+            {/* Universal Custom Instructions Box Configuration (All Categories: Product Page & Cart) */}
+            <div className="col-span-full mt-2">
+              <ProductCustomInstructionsEditor
+                category={category}
+                hasCustomNote={hasCustomNote}
+                onHasCustomNoteChange={setHasCustomNote}
+                customNoteTitle={customNoteTitle}
+                onCustomNoteTitleChange={setCustomNoteTitle}
+                customNotePrompt={customNotePrompt}
+                onCustomNotePromptChange={setCustomNotePrompt}
+              />
+            </div>
           </div>
         </div>
 

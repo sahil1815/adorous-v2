@@ -12,7 +12,9 @@ import {
   updateProductPriceAction,
   toggleProductVisibilityAction,
   toggleProductDiscountAction,
+  toggleProductCustomNoteAction,
   DiscountUpdateSummary,
+  CustomNoteUpdateSummary,
 } from '@/app/actions/productActions';
 import {
   CheckCircle2,
@@ -21,14 +23,19 @@ import {
   Loader2,
   AlertCircle,
   Percent,
+  PenLine,
 } from 'lucide-react';
 import { calculateSellingPrice, getProductDiscountStats } from '@/lib/pricing';
 import { CATEGORIES } from '@/data/catalogue';
 import InventoryMetricsHeader from '@/components/admin/inventory/InventoryMetricsHeader';
-import InventoryFiltersBar, { DiscountFilterOption } from '@/components/admin/inventory/InventoryFiltersBar';
+import InventoryFiltersBar, {
+  DiscountFilterOption,
+  CustomNoteFilterOption,
+} from '@/components/admin/inventory/InventoryFiltersBar';
 import InventoryProductCard from '@/components/admin/inventory/InventoryProductCard';
 import ProductDeleteModal from '@/components/admin/inventory/ProductDeleteModal';
 import BulkDiscountModal from '@/components/admin/inventory/BulkDiscountModal';
+import BulkCustomInstructionsModal from '@/components/admin/inventory/BulkCustomInstructionsModal';
 
 function fromDbProduct(p: any): Product {
   const isProdInStock = (p.inStock ?? true) && (p.stockQty === null || p.stockQty === undefined || p.stockQty > 0);
@@ -64,6 +71,10 @@ function fromDbProduct(p: any): Product {
       image: cw.image || null,
     })),
     sizes: p.sizes,
+    allowMultipleColors: p.allowMultipleColors,
+    allowMultipleSizes: p.allowMultipleSizes,
+    hasCustomNote: Boolean(p.hasCustomNote),
+    customNotePrompt: p.customNotePrompt ?? null,
     featuredImage: p.featuredImage,
     galleryImages: Array.isArray(p.galleryImages)
       ? p.galleryImages.map((g: any) => (typeof g === 'string' ? g : g.url))
@@ -97,6 +108,8 @@ export default function AdminInventoryPage() {
     updateProductBadges,
     updateProductPrice,
     applyDiscountUpdates,
+    updateProductCustomNote,
+    applyCustomNoteUpdates,
     updateProductVisibility,
     getEffectiveProduct,
   } = useInventory();
@@ -110,9 +123,12 @@ export default function AdminInventoryPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
   const [discountFilter, setDiscountFilter] = useState<DiscountFilterOption>('all');
+  const [customNoteFilter, setCustomNoteFilter] = useState<CustomNoteFilterOption>('all');
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
   const [togglingDiscountId, setTogglingDiscountId] = useState<string | null>(null);
+  const [togglingCustomNoteId, setTogglingCustomNoteId] = useState<string | null>(null);
   const [isBulkDiscountOpen, setIsBulkDiscountOpen] = useState(false);
+  const [isBulkCustomNoteOpen, setIsBulkCustomNoteOpen] = useState(false);
 
   // Inline Price Editing
   const [editingPriceId, setEditingPriceId] = useState<string | null>(null);
@@ -195,6 +211,73 @@ export default function AdminInventoryPage() {
       updateProductVisibility(prod.id, !targetHidden);
       showToast(res.error || 'Failed to update visibility', 'error');
     }
+  };
+
+  // Quick 1-click Custom Instructions Show/Hide Handler
+  const handleToggleCustomNote = async (prod: Product, targetEnabled: boolean) => {
+    setTogglingCustomNoteId(prod.id);
+    setDbProducts((prev) =>
+      prev
+        ? prev.map((p) =>
+            p.id === prod.id || p.slug === prod.slug
+              ? { ...p, hasCustomNote: targetEnabled }
+              : p
+          )
+        : null
+    );
+    updateProductCustomNote(prod.id, targetEnabled);
+
+    const res = await toggleProductCustomNoteAction(prod.id, targetEnabled);
+    setTogglingCustomNoteId(null);
+
+    if (res.success) {
+      showToast(
+        `Custom instructions ${targetEnabled ? 'shown on PDP & Cart' : 'hidden'} for "${prod.name}"`
+      );
+    } else {
+      setDbProducts((prev) =>
+        prev
+          ? prev.map((p) =>
+              p.id === prod.id || p.slug === prod.slug
+                ? { ...p, hasCustomNote: !targetEnabled }
+                : p
+            )
+          : null
+      );
+      updateProductCustomNote(prod.id, !targetEnabled);
+      showToast(res.error || 'Failed to update custom instructions setting', 'error');
+    }
+  };
+
+  // Bulk Custom Instructions Applied Handler
+  const handleBulkCustomNotesApplied = (
+    updatedCount: number,
+    updatedProducts: CustomNoteUpdateSummary[],
+    action: 'enable' | 'disable'
+  ) => {
+    if (updatedProducts.length > 0) {
+      applyCustomNoteUpdates(updatedProducts);
+      const byId = new Map<string, CustomNoteUpdateSummary>(
+        updatedProducts.map((u) => [u.id, u])
+      );
+      setDbProducts((prev) =>
+        prev
+          ? prev.map((p) => {
+              const match = byId.get(p.id);
+              if (!match) return p;
+              return {
+                ...p,
+                hasCustomNote: match.hasCustomNote,
+                customNotePrompt: match.customNotePrompt,
+              };
+            })
+          : null
+      );
+    }
+
+    showToast(
+      `Custom instructions ${action === 'enable' ? 'enabled' : 'hidden'} for ${updatedCount} product${updatedCount === 1 ? '' : 's'}.`
+    );
   };
 
   // Derive active product list strictly sorted by added date descending
@@ -664,7 +747,9 @@ export default function AdminInventoryPage() {
       prod.categoryLabel.toLowerCase().includes(cleanSearch);
 
     const matchesCategory =
-      selectedCategory === 'all' || prod.category === selectedCategory;
+      selectedCategory === 'all' ||
+      prod.category === selectedCategory ||
+      (selectedCategory === 'more' && prod.category === 'umbrellas');
 
     const effective = getEffectiveProduct(prod);
     const isHidden =
@@ -687,7 +772,17 @@ export default function AdminInventoryPage() {
         ? discountStats.hasConfiguredDiscount && !discountStats.discountEnabled
         : !discountStats.hasConfiguredDiscount;
 
-    return matchesSearch && matchesCategory && matchesVisibility && matchesDiscount;
+    const hasNote = Boolean(
+      effective.hasCustomNote !== undefined ? effective.hasCustomNote : prod.hasCustomNote
+    );
+    const matchesCustomNote =
+      customNoteFilter === 'all'
+        ? true
+        : customNoteFilter === 'enabled'
+        ? hasNote
+        : !hasNote;
+
+    return matchesSearch && matchesCategory && matchesVisibility && matchesDiscount && matchesCustomNote;
   });
 
   // Effective products list for metrics & bulk modal
@@ -709,6 +804,8 @@ export default function AdminInventoryPage() {
   const noDiscountCount = effectiveProducts.filter(
     (p) => !getProductDiscountStats(p).hasConfiguredDiscount
   ).length;
+  const customNoteEnabledCount = effectiveProducts.filter((p) => Boolean(p.hasCustomNote)).length;
+  const customNoteDisabledCount = totalItems - customNoteEnabledCount;
   const visibleCount = activeProducts.filter((p) => {
     const eff = getEffectiveProduct(p);
     return eff.isHidden !== undefined ? !eff.isHidden : !p.isHidden;
@@ -764,6 +861,18 @@ export default function AdminInventoryPage() {
         <div className="flex items-center space-x-3 flex-wrap gap-y-2">
           <button
             type="button"
+            onClick={() => setIsBulkCustomNoteOpen(true)}
+            className="px-4 py-2 bg-[#1C1C1C] hover:bg-[#252525] border border-gold/40 hover:border-gold text-gold-light hover:text-gold font-semibold rounded-xs transition-colors flex items-center space-x-2 text-xs shadow-sm cursor-pointer"
+          >
+            <PenLine className="w-4 h-4 text-gold" />
+            <span>Custom Instructions</span>
+            <span className="px-1.5 py-0.2 rounded-xs bg-gold/15 text-gold-light border border-gold/30 text-[10px] font-mono">
+              {customNoteEnabledCount} on
+            </span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setIsBulkDiscountOpen(true)}
             className="px-4 py-2 bg-[#1C1C1C] hover:bg-[#252525] border border-gold/40 hover:border-gold text-gold-light hover:text-gold font-semibold rounded-xs transition-colors flex items-center space-x-2 text-xs shadow-sm cursor-pointer"
           >
@@ -811,6 +920,10 @@ export default function AdminInventoryPage() {
         activeDiscountCount={activeDiscountCount}
         pausedDiscountCount={pausedDiscountCount}
         noDiscountCount={noDiscountCount}
+        customNoteFilter={customNoteFilter}
+        onCustomNoteFilterChange={setCustomNoteFilter}
+        customNoteEnabledCount={customNoteEnabledCount}
+        customNoteDisabledCount={customNoteDisabledCount}
         activeProducts={activeProducts}
         visibleCount={visibleCount}
         hiddenCount={hiddenCount}
@@ -868,6 +981,11 @@ export default function AdminInventoryPage() {
                   isProductHidden={isProductHidden}
                   onToggleVisibility={handleToggleVisibility}
                   isTogglingVisibility={togglingVisibilityId === prod.id}
+                  hasCustomNote={Boolean(
+                    effective.hasCustomNote !== undefined ? effective.hasCustomNote : prod.hasCustomNote
+                  )}
+                  onToggleCustomNote={handleToggleCustomNote}
+                  isTogglingCustomNote={togglingCustomNoteId === prod.id}
                   onToggleBadge={handleToggleBadge}
                   isEditingPrice={isEditingPrice}
                   onStartEditPrice={handleStartEditPrice}
@@ -917,6 +1035,14 @@ export default function AdminInventoryPage() {
         onClose={() => setIsBulkDiscountOpen(false)}
         products={effectiveProducts}
         onApplied={handleBulkDiscountsApplied}
+      />
+
+      {/* Bulk Custom Instructions Show/Hide Modal */}
+      <BulkCustomInstructionsModal
+        isOpen={isBulkCustomNoteOpen}
+        onClose={() => setIsBulkCustomNoteOpen(false)}
+        products={effectiveProducts}
+        onApplied={handleBulkCustomNotesApplied}
       />
     </div>
   );

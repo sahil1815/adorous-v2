@@ -1,11 +1,12 @@
 'use client';
 
 import React from 'react';
-import { Search, Eye, EyeOff, X, Percent, PauseCircle } from 'lucide-react';
+import { Search, Eye, EyeOff, X, Percent, PauseCircle, PenLine } from 'lucide-react';
 import { CATEGORIES } from '@/data/catalogue';
 import { Product } from '@/types';
 
 export type DiscountFilterOption = 'all' | 'active' | 'paused' | 'none';
+export type CustomNoteFilterOption = 'all' | 'enabled' | 'disabled';
 
 interface InventoryFiltersBarProps {
   searchQuery: string;
@@ -19,6 +20,10 @@ interface InventoryFiltersBarProps {
   activeDiscountCount: number;
   pausedDiscountCount: number;
   noDiscountCount: number;
+  customNoteFilter: CustomNoteFilterOption;
+  onCustomNoteFilterChange: (filter: CustomNoteFilterOption) => void;
+  customNoteEnabledCount: number;
+  customNoteDisabledCount: number;
   activeProducts: Product[];
   visibleCount: number;
   hiddenCount: number;
@@ -36,6 +41,10 @@ export default function InventoryFiltersBar({
   activeDiscountCount,
   pausedDiscountCount,
   noDiscountCount,
+  customNoteFilter,
+  onCustomNoteFilterChange,
+  customNoteEnabledCount,
+  customNoteDisabledCount,
   activeProducts,
   visibleCount,
   hiddenCount,
@@ -44,6 +53,7 @@ export default function InventoryFiltersBar({
     selectedCategory !== 'all' ||
     visibilityFilter !== 'all' ||
     discountFilter !== 'all' ||
+    customNoteFilter !== 'all' ||
     searchQuery.trim() !== '';
 
   return (
@@ -83,7 +93,9 @@ export default function InventoryFiltersBar({
           All Categories ({activeProducts.length})
         </button>
         {CATEGORIES.map((cat) => {
-          const count = activeProducts.filter((p) => p.category === cat.slug).length;
+          const count = activeProducts.filter(
+            (p) => p.category === cat.slug || (cat.slug === 'more' && p.category === 'umbrellas')
+          ).length;
           return (
             <button
               key={cat.slug}
@@ -151,6 +163,7 @@ export default function InventoryFiltersBar({
               onCategoryChange('all');
               onVisibilityChange('all');
               onDiscountFilterChange('all');
+              onCustomNoteFilterChange('all');
               onSearchChange('');
             }}
             className="text-[11px] text-paper/40 hover:text-gold underline transition-colors cursor-pointer"
@@ -210,6 +223,47 @@ export default function InventoryFiltersBar({
           }`}
         >
           Regular Price ({noDiscountCount})
+        </button>
+      </div>
+
+      {/* Custom Instructions Filter Row */}
+      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/5 text-xs">
+        <span className="text-[10px] uppercase font-semibold text-paper/40 tracking-wider mr-1">
+          Custom Instructions:
+        </span>
+        <button
+          type="button"
+          onClick={() => onCustomNoteFilterChange('all')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+            customNoteFilter === 'all'
+              ? 'bg-paper/20 text-paper border border-white/20 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-paper border border-transparent'
+          }`}
+        >
+          All ({activeProducts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => onCustomNoteFilterChange('enabled')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            customNoteFilter === 'enabled'
+              ? 'bg-gold/20 text-gold-light border border-gold/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-gold-light border border-transparent'
+          }`}
+        >
+          <PenLine className="w-3 h-3 text-gold" />
+          <span>Shown on Store &amp; Cart ({customNoteEnabledCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onCustomNoteFilterChange('disabled')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+            customNoteFilter === 'disabled'
+              ? 'bg-zinc-800 text-zinc-200 border border-white/25 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-paper border border-transparent'
+          }`}
+        >
+          Hidden ({customNoteDisabledCount})
         </button>
       </div>
     </div>

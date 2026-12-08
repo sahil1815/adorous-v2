@@ -8,6 +8,7 @@ import { useNewVisitorOffer, getItemComparePrice } from '@/context/NewVisitorOff
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
 import { canUseNextImage } from '@/lib/imageOptimization';
+import CartItemNoteEditor from '@/components/cart/CartItemNoteEditor';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MessageCircle, Truck, ShieldCheck, ChevronDown, Sparkles, Gift, AlertCircle } from 'lucide-react';
 
 export default function CartDrawer() {
@@ -19,6 +20,7 @@ export default function CartDrawer() {
     removeItem,
     updateQuantity,
     updateItemColor,
+    updateItemNote,
     hasOutOfStockItems,
     totalItems,
     subtotal,
@@ -270,13 +272,20 @@ export default function CartDrawer() {
                       </p>
                     )}
 
-                    {/* Customer Custom Note / Special Instructions */}
-                    {item.customNote && (
-                      <div className="mt-1.5 text-[11px] text-ink/80 bg-sand/60 px-2 py-1 rounded border border-gold/30 flex items-start gap-1">
-                        <span className="font-semibold text-gold-deep shrink-0">Note:</span>
-                        <span className="italic line-clamp-2">"{item.customNote}"</span>
-                      </div>
-                    )}
+                    {/* Customer Custom Instructions / Order Note (Add or Edit right inside Cart) */}
+                    <CartItemNoteEditor
+                      item={item}
+                      onSaveNote={(newNote) =>
+                        updateItemNote(
+                          item.product.id,
+                          item.selectedColor.id,
+                          newNote,
+                          item.selectedSize,
+                          item.customNote,
+                          item.selectedSet
+                        )
+                      }
+                    />
                   </div>
 
                   {/* Quantity & Price */}

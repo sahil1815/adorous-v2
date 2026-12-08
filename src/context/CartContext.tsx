@@ -6,6 +6,7 @@ import { event as trackFbEvent } from '@/lib/fpixel';
 import { trackAddToCart } from '@/lib/gtag';
 import { syncCartProductsAction, SyncedCartProduct } from '@/app/actions/productActions';
 import { isColorwayOutOfStock } from '@/lib/productStock';
+import { sanitizeCustomNoteValue } from '@/lib/customInstructions';
 
 interface CartContextType {
   items: CartItem[];
@@ -21,6 +22,7 @@ interface CartContextType {
   removeItem: (productId: string, colorId: string, size?: string, customNote?: string, selectedSet?: string) => void;
   updateQuantity: (productId: string, colorId: string, quantity: number, size?: string, customNote?: string, selectedSet?: string) => void;
   updateItemColor: (productId: string, oldColorId: string, newColor: Colorway, size?: string, customNote?: string, selectedSet?: string) => void;
+  updateItemNote: (productId: string, colorId: string, newNote: string, size?: string, oldCustomNote?: string, selectedSet?: string) => void;
   clearCart: () => void;
   refreshCart: () => Promise<void>;
   isSyncing: boolean;
@@ -217,6 +219,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             discountEnabled: prodLookup.discountEnabled !== false,
             inStock: prodLookup.inStock,
             stockQty: prodLookup.stockQty,
+            hasCustomNote: Boolean(prodLookup.hasCustomNote),
+            customNotePrompt: prodLookup.customNotePrompt ?? null,
+            category: (prodLookup.category as any) || updatedProduct.category,
             featuredImage: prodLookup.featuredImage || updatedProduct.featuredImage,
             colorways: prodLookup.colorways.length > 0 ? (prodLookup.colorways as any) : updatedProduct.colorways,
           };
@@ -556,6 +561,62 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const updateItemNote = (
+    productId: string,
+    colorId: string,
+    newNote: string,
+    size?: string,
+    oldCustomNote?: string,
+    selectedSet?: string
+  ) => {
+    const cleanNewNote = sanitizeCustomNoteValue(newNote);
+
+    setItems((prev) => {
+      const targetIndex = prev.findIndex((item) =>
+        matchesCartItem(item, productId, colorId, size, oldCustomNote ?? '', selectedSet ?? '')
+      );
+      if (targetIndex === -1) return prev;
+
+      const itemToUpdate = prev[targetIndex];
+      const targetNewKey = getCartItemKey(
+        itemToUpdate.product,
+        itemToUpdate.selectedColor,
+        itemToUpdate.selectedSize,
+        cleanNewNote,
+        itemToUpdate.selectedSet
+      );
+
+      const existingMatchIndex = prev.findIndex(
+        (item, idx) =>
+          idx !== targetIndex &&
+          getCartItemKey(
+            item.product,
+            item.selectedColor,
+            item.selectedSize,
+            item.customNote,
+            item.selectedSet
+          ) === targetNewKey
+      );
+
+      if (existingMatchIndex > -1) {
+        const updated = [...prev];
+        updated[existingMatchIndex] = {
+          ...updated[existingMatchIndex],
+          quantity: updated[existingMatchIndex].quantity + itemToUpdate.quantity,
+        };
+        updated.splice(targetIndex, 1);
+        return updated;
+      }
+
+      const updated = [...prev];
+      updated[targetIndex] = {
+        ...itemToUpdate,
+        customNote: cleanNewNote,
+      };
+      return updated;
+    });
+  };
+
   const clearCart = () => setItems([]);
 
   const totalItems = items.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
@@ -576,6 +637,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         removeItem,
         updateQuantity,
         updateItemColor,
+        updateItemNote,
         clearCart,
         refreshCart,
         isSyncing,
