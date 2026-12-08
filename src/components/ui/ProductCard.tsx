@@ -34,13 +34,20 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
     return product.colorways[0];
   }, [product.colorways, product.featuredImage]);
 
-  const [userSelectedColor, setUserSelectedColor] = useState<Colorway | null>(null);
-  const [prevProductKey, setPrevProductKey] = useState(`${product.id}-${product.featuredImage}`);
+  const productKey = `${product.id}-${product.featuredImage || ''}`;
+  const [selectedColorState, setSelectedColorState] = useState<{
+    key: string;
+    color: Colorway;
+  } | null>(null);
 
-  if (prevProductKey !== `${product.id}-${product.featuredImage}`) {
-    setPrevProductKey(`${product.id}-${product.featuredImage}`);
-    setUserSelectedColor(null);
-  }
+  const userSelectedColor =
+    selectedColorState && selectedColorState.key === productKey
+      ? selectedColorState.color
+      : null;
+
+  const setUserSelectedColor = (color: Colorway | null) => {
+    setSelectedColorState(color ? { key: productKey, color } : null);
+  };
 
   const activeColor = userSelectedColor || defaultColor || product.colorways?.[0];
   const [isAdded, setIsAdded] = useState(false);
@@ -103,9 +110,9 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
     ? `/${product.category}/${product.slug}?colour=${activeColor.id}`
     : `/${product.category}/${product.slug}`;
 
-  const displayImage = userSelectedColor
+  const displayImage = (userSelectedColor
     ? (userSelectedColor.image || product.featuredImage || '')
-    : (product.featuredImage || defaultColor?.image || activeColor?.image || '');
+    : (product.featuredImage || defaultColor?.image || activeColor?.image || '')) || '/images/hero/hero-still-life.jpg';
 
   return (
     <div className="group flex flex-col bg-paper border border-line/70 hover:border-gold/60 transition-all duration-300 w-full min-w-0 overflow-hidden">
@@ -292,7 +299,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0 min-w-0">
             {/* Colour Swatch Dots */}
             <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
-              {product.colorways.slice(0, 3).map((c) => {
+              {(product.colorways || []).slice(0, 3).map((c) => {
                 const isSwatchOutOfStock = isAllOutOfStock || c.inStock === false;
                 return (
                   <button
@@ -319,9 +326,9 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
                   </button>
                 );
               })}
-              {product.colorways.length > 3 && (
+              {(product.colorways?.length || 0) > 3 && (
                 <span className="text-[9px] sm:text-[10px] text-text-muted font-medium">
-                  +{product.colorways.length - 3}
+                  +{(product.colorways?.length || 0) - 3}
                 </span>
               )}
             </div>

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useCart } from '@/context/CartContext';
 import { ShoppingBag, ArrowRight, Check } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import { LookbookLook, LookbookSettingsData } from '@/data/lookbook';
 import { Product } from '@/types';
 
@@ -35,7 +36,7 @@ export default function LookbookClient({ looks, settings, products }: LookbookCl
       .filter((p): p is Product => Boolean(p));
 
     productsToAdd.forEach((p) => {
-      addToCart(p, p.colorways[0], p.sizes ? p.sizes[1] || p.sizes[0] : undefined, 1);
+      addToCart(p, p.colorways?.[0], p.sizes ? p.sizes[1] || p.sizes[0] : undefined, 1);
     });
 
     setAddedLookId(look.id);
@@ -105,13 +106,24 @@ export default function LookbookClient({ looks, settings, products }: LookbookCl
                   {/* Visual Anchor: Large Still-Life Editorial */}
                   <div className={`lg:col-span-7 ${isReversed ? 'lg:order-2' : 'lg:order-1'}`}>
                     <div className="relative aspect-[4/5] sm:aspect-[16/11] lg:aspect-[4/5] bg-stone rounded-[2px] overflow-hidden border border-line shadow-sm group">
-                      <Image
-                        src={look.heroImage}
-                        alt={`${look.title} Still Life Ensemble`}
-                        fill
-                        sizes="(max-width: 1024px) 100vw, 60vw"
-                        className="object-cover object-center group-hover:scale-102 transition-transform duration-700"
-                      />
+                      {(() => {
+                        const heroImg = look.heroImage || '/images/hero/hero-still-life.jpg';
+                        return !canUseNextImage(heroImg) ? (
+                          <img
+                            src={heroImg}
+                            alt={`${look.title} Still Life Ensemble`}
+                            className="w-full h-full object-cover object-center group-hover:scale-102 transition-transform duration-700"
+                          />
+                        ) : (
+                          <Image
+                            src={heroImg}
+                            alt={`${look.title} Still Life Ensemble`}
+                            fill
+                            sizes="(max-width: 1024px) 100vw, 60vw"
+                            className="object-cover object-center group-hover:scale-102 transition-transform duration-700"
+                          />
+                        );
+                      })()}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent pointer-events-none" />
 
                       {/* Bottom Floating Bar */}
@@ -189,13 +201,24 @@ export default function LookbookClient({ looks, settings, products }: LookbookCl
                           >
                             <div className="flex items-center space-x-3 min-w-0">
                               <div className="relative w-12 h-12 rounded-xs overflow-hidden bg-stone shrink-0 border border-line">
-                                <Image
-                                  src={prod.featuredImage}
-                                  alt={prod.name}
-                                  fill
-                                  sizes="48px"
-                                  className="object-cover"
-                                />
+                                {(() => {
+                                  const prodImg = prod.featuredImage || '/images/hero/hero-still-life.jpg';
+                                  return !canUseNextImage(prodImg) ? (
+                                    <img
+                                      src={prodImg}
+                                      alt={prod.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <Image
+                                      src={prodImg}
+                                      alt={prod.name}
+                                      fill
+                                      sizes="48px"
+                                      className="object-cover"
+                                    />
+                                  );
+                                })()}
                               </div>
                               <div className="min-w-0">
                                 <Link

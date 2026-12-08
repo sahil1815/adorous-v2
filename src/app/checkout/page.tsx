@@ -17,6 +17,7 @@ import { getPaymentSettings } from '@/app/actions/paymentSettingsActions';
 import { type PaymentSettingsData, DEFAULT_PAYMENT_SETTINGS } from '@/lib/paymentSettings';
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import { event as trackFbEvent } from '@/lib/fpixel';
 import { trackBeginCheckout, trackPurchase } from '@/lib/gtag';
 import {
@@ -927,11 +928,11 @@ export default function CheckoutPage() {
                       <div className="flex items-start space-x-3 min-w-0 flex-1">
                         <div className="relative w-12 h-14 bg-stone rounded-xs overflow-hidden shrink-0 border border-line">
                           {(() => {
-                            const itemImg = item.selectedColor?.image || item.product.featuredImage;
-                            return itemImg.startsWith('data:') || itemImg.startsWith('http') ? (
-                              <img src={itemImg} alt={item.product.name} className="w-full h-full object-cover" />
+                            const itemImg = item.selectedColor?.image || item.product?.featuredImage || '/images/hero/hero-still-life.jpg';
+                            return !canUseNextImage(itemImg) ? (
+                              <img src={itemImg} alt={item.product?.name || 'Product'} className="w-full h-full object-cover" />
                             ) : (
-                              <Image src={itemImg} alt={item.product.name} fill sizes="48px" className="object-cover" />
+                              <Image src={itemImg} alt={item.product?.name || 'Product'} fill sizes="48px" className="object-cover" />
                             );
                           })()}
                         </div>

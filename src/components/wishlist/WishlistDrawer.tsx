@@ -8,6 +8,7 @@ import { useWishlist } from '@/context/WishlistContext';
 import { useCart } from '@/context/CartContext';
 import { useInventory } from '@/context/InventoryContext';
 import { formatPrice } from '@/lib/formatPrice';
+import { canUseNextImage } from '@/lib/imageOptimization';
 
 export default function WishlistDrawer() {
   const { wishlist, isWishlistOpen, closeWishlist, removeFromWishlist, clearWishlist } = useWishlist();
@@ -33,7 +34,7 @@ export default function WishlistDrawer() {
   }, [isWishlistOpen, closeWishlist]);
 
   const handleMoveToBag = (product: any) => {
-    addToCart(product, product.colorways[0], product.sizes ? product.sizes[1] || product.sizes[0] : undefined, 1);
+    addToCart(product, product.colorways?.[0], product.sizes ? product.sizes[1] || product.sizes[0] : undefined, 1);
     setAddedItemIds((prev) => [...prev, product.id]);
     setTimeout(() => {
       setAddedItemIds((prev) => prev.filter((id) => id !== product.id));
@@ -42,7 +43,7 @@ export default function WishlistDrawer() {
 
   const handleMoveAllToBag = () => {
     wishlist.forEach((product) => {
-      addToCart(product, product.colorways[0], product.sizes ? product.sizes[1] || product.sizes[0] : undefined, 1);
+      addToCart(product, product.colorways?.[0], product.sizes ? product.sizes[1] || product.sizes[0] : undefined, 1);
     });
     closeWishlist();
     openCart();
@@ -134,13 +135,24 @@ export default function WishlistDrawer() {
                         onClick={closeWishlist}
                         className="relative w-20 h-24 bg-stone rounded-xs overflow-hidden shrink-0 border border-line"
                       >
-                        <Image
-                          src={product.featuredImage}
-                          alt={product.name}
-                          fill
-                          sizes="80px"
-                          className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        />
+                        {(() => {
+                          const imgSrc = product.featuredImage || '/images/hero/hero-still-life.jpg';
+                          return !canUseNextImage(imgSrc) ? (
+                            <img
+                              src={imgSrc}
+                              alt={product.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          ) : (
+                            <Image
+                              src={imgSrc}
+                              alt={product.name}
+                              fill
+                              sizes="80px"
+                              className="object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                          );
+                        })()}
                       </Link>
 
                       {/* Product Info & Actions */}
@@ -176,7 +188,7 @@ export default function WishlistDrawer() {
 
                         {/* Available Colorways */}
                         <div className="flex items-center space-x-1 pt-0.5">
-                          {product.colorways.slice(0, 4).map((c) => (
+                          {(product.colorways || []).slice(0, 4).map((c) => (
                             <span
                               key={c.id}
                               className="w-2.5 h-2.5 rounded-full border border-black/20"

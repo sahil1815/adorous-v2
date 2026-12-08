@@ -9,6 +9,7 @@ import { useInventory } from '@/context/InventoryContext';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/formatPrice';
 import { isProductOutOfStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -54,11 +55,11 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
         .filter((p) => {
           const q = query.toLowerCase();
           return (
-            p.name.toLowerCase().includes(q) ||
-            p.tagline.toLowerCase().includes(q) ||
-            p.categoryLabel.toLowerCase().includes(q) ||
-            p.seoKeywords.some((k) => k.toLowerCase().includes(q)) ||
-            p.colorways.some((c) => c.name.toLowerCase().includes(q))
+            (p.name || '').toLowerCase().includes(q) ||
+            (p.tagline || '').toLowerCase().includes(q) ||
+            (p.categoryLabel || '').toLowerCase().includes(q) ||
+            (p.seoKeywords || []).some((k) => (k || '').toLowerCase().includes(q)) ||
+            (p.colorways || []).some((c) => (c?.name || '').toLowerCase().includes(q))
           );
         }).slice(0, 6);
 
@@ -217,15 +218,28 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                     >
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="relative w-12 h-14 bg-stone rounded-xs overflow-hidden shrink-0 border border-line">
-                          <Image
-                            src={p.featuredImage}
-                            alt={p.name}
-                            fill
-                            sizes="48px"
-                            className={`object-cover group-hover:scale-105 transition-all ${
-                              outOfStock ? 'opacity-75 grayscale-[30%]' : ''
-                            }`}
-                          />
+                          {(() => {
+                            const imgSrc = p.featuredImage || '/images/hero/hero-still-life.jpg';
+                            return !canUseNextImage(imgSrc) ? (
+                              <img
+                                src={imgSrc}
+                                alt={p.name}
+                                className={`w-full h-full object-cover group-hover:scale-105 transition-all ${
+                                  outOfStock ? 'opacity-75 grayscale-[30%]' : ''
+                                }`}
+                              />
+                            ) : (
+                              <Image
+                                src={imgSrc}
+                                alt={p.name}
+                                fill
+                                sizes="48px"
+                                className={`object-cover group-hover:scale-105 transition-all ${
+                                  outOfStock ? 'opacity-75 grayscale-[30%]' : ''
+                                }`}
+                              />
+                            );
+                          })()}
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">

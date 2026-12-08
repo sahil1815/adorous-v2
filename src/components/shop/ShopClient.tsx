@@ -157,21 +157,22 @@ export default function ShopClient({ initialProducts, initialOrdering }: ShopCli
       }
 
       // In stock filter
-      if (filterInStock && (isProductOutOfStock(product) || !product.colorways.some((c) => c.inStock))) {
+      const colorways = product.colorways || [];
+      if (filterInStock && (isProductOutOfStock(product) || !colorways.some((c) => c.inStock))) {
         return false;
       }
 
       // Color filter
-      if (selectedColor && !product.colorways.some((c) => c.hex.toLowerCase() === selectedColor.toLowerCase())) {
+      if (selectedColor && !colorways.some((c) => (c?.hex || '').toLowerCase() === selectedColor.toLowerCase())) {
         return false;
       }
 
       // Search query
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase();
-        const matchesName = product.name.toLowerCase().includes(q);
-        const matchesTagline = product.tagline.toLowerCase().includes(q);
-        const matchesKeywords = product.seoKeywords.some((k) => k.toLowerCase().includes(q));
+        const matchesName = (product.name || '').toLowerCase().includes(q);
+        const matchesTagline = (product.tagline || '').toLowerCase().includes(q);
+        const matchesKeywords = (product.seoKeywords || []).some((k) => (k || '').toLowerCase().includes(q));
         if (!matchesName && !matchesTagline && !matchesKeywords) {
           return false;
         }

@@ -76,7 +76,7 @@ export default function CustomerDashboardPage() {
       <div className="bg-sand/40 border border-line p-6 rounded-[2px] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center space-x-4">
           <div className="w-14 h-14 rounded-full bg-gold/15 text-gold-deep border border-gold/40 flex items-center justify-center text-xl font-serif font-semibold uppercase shadow-xs">
-            {customer.fullName.charAt(0)}
+            {(customer.fullName || 'C').charAt(0)}
           </div>
           <div>
             <span className="text-[10px] uppercase font-semibold text-gold-deep tracking-wider block">

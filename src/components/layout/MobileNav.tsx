@@ -95,7 +95,7 @@ export default function MobileNav({ isOpen, onClose }: MobileNavProps) {
               <div className="space-y-2">
                 <div className="flex items-center space-x-2.5">
                   <div className="w-7 h-7 rounded-full bg-gold/20 text-gold-deep border border-gold/40 flex items-center justify-center text-xs font-semibold uppercase shrink-0">
-                    {customer.fullName.charAt(0)}
+                    {(customer.fullName || 'C').charAt(0)}
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-ink truncate">{customer.fullName}</p>

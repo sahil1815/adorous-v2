@@ -54,14 +54,18 @@ function getDatasourceUrl(): string | undefined {
         parsed.searchParams.delete('pgbouncer');
       }
     } else if (parsed.protocol.startsWith('mysql')) {
+      // Keep pool compact on Hostinger MySQL (wait_timeout=20s, max_user_connections=75 across workers)
       if (!parsed.searchParams.has('connection_limit')) {
-        parsed.searchParams.set('connection_limit', '15');
+        parsed.searchParams.set('connection_limit', '5');
       }
       if (!parsed.searchParams.has('connect_timeout')) {
-        parsed.searchParams.set('connect_timeout', '20');
+        parsed.searchParams.set('connect_timeout', '15');
       }
       if (!parsed.searchParams.has('pool_timeout')) {
-        parsed.searchParams.set('pool_timeout', '30');
+        parsed.searchParams.set('pool_timeout', '20');
+      }
+      if (!parsed.searchParams.has('socket_timeout')) {
+        parsed.searchParams.set('socket_timeout', '20');
       }
     }
 

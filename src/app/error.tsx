@@ -1,9 +1,16 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { RotateCcw, Home, Hourglass } from 'lucide-react';
-import { isStaleBuildError, tryRecoverStaleBuild, hardNavigateHome } from '@/lib/chunkRecovery';
+import {
+  getErrorPresentation,
+  isRecoverableClientError,
+  tryRecoverStaleBuild,
+  cacheBustingReload,
+  hardNavigateHome,
+  reportClientError,
+} from '@/lib/chunkRecovery';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -12,25 +19,32 @@ interface ErrorProps {
 }
 
 export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
-  const staleBuild = isStaleBuildError(error);
+  const presentation = getErrorPresentation(error);
+  const recoverable = isRecoverableClientError(error);
+  const retryAttemptsRef = useRef(0);
 
   useEffect(() => {
-    // Log error securely
     console.error('[Atelier Error Boundary]', error);
+    reportClientError(error, 'route');
     tryRecoverStaleBuild(error);
   }, [error]);
 
   const handleRetry = () => {
-    if (staleBuild) {
-      window.location.reload();
+    retryAttemptsRef.current += 1;
+
+    // For stale builds, Safari network pauses, or if a soft retry already failed once,
+    // perform a cache-busting hard reload to load fresh HTML & chunks.
+    if (presentation.shouldHardReload || retryAttemptsRef.current > 1) {
+      cacheBustingReload();
       return;
     }
+
     if (typeof retry === 'function') {
       retry();
     } else if (typeof reset === 'function') {
       reset();
     } else {
-      window.location.reload();
+      cacheBustingReload();
     }
   };
 
@@ -43,20 +57,20 @@ export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
 
         <div className="space-y-2">
           <p className="text-[11px] font-mono uppercase tracking-[0.25em] text-gold-deep font-semibold">
-            Status Code 500 · Atelier Pause
+            {presentation.badge}
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal text-ink tracking-tight">
-            An Unforeseen Interruption
+            {presentation.title}
           </h1>
         </div>
 
         <p className="text-sm sm:text-base text-ink/75 max-w-md mx-auto leading-relaxed font-normal">
-          We encountered an unexpected moment during processing. Our atelier catalog and client desk remain fully secure.
+          {presentation.description}
         </p>
 
-        {error?.digest && (
+        {presentation.diagnosticCode && (
           <p className="text-[10px] font-mono text-ink/40 tracking-wider">
-            Ref: {error.digest}
+            {presentation.diagnosticCode}
           </p>
         )}
 
@@ -67,12 +81,12 @@ export default function ErrorBoundary({ error, reset, retry }: ErrorProps) {
             className="w-full sm:w-auto inline-flex items-center justify-center px-6 py-3 bg-gold hover:bg-gold-light text-ink font-semibold text-xs tracking-widest uppercase rounded-[2px] transition-all shadow-xs cursor-pointer"
           >
             <RotateCcw className="w-4 h-4 mr-2" />
-            <span>Try Again</span>
+            <span>{presentation.retryLabel}</span>
           </button>
           <Link
             href="/"
             onClick={(e) => {
-              if (staleBuild) {
+              if (recoverable) {
                 e.preventDefault();
                 hardNavigateHome();
               }

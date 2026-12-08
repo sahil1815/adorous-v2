@@ -128,8 +128,8 @@ export default function CategoryPageClient({
   const availableColors = useMemo(() => {
     const colorMap = new Map<string, { id: string; name: string; hex: string }>();
     products.forEach((p) => {
-      p.colorways.forEach((c) => {
-        if (!colorMap.has(c.hex)) {
+      (p.colorways || []).forEach((c) => {
+        if (c?.hex && !colorMap.has(c.hex)) {
           colorMap.set(c.hex, c);
         }
       });
@@ -142,11 +142,11 @@ export default function CategoryPageClient({
     let list = [...adminSortedProducts];
 
     if (filterInStock) {
-      list = list.filter((p) => !isProductOutOfStock(p) && p.colorways.some((c) => c.inStock));
+      list = list.filter((p) => !isProductOutOfStock(p) && (p.colorways || []).some((c) => c.inStock));
     }
 
     if (selectedColor) {
-      list = list.filter((p) => p.colorways.some((c) => c.hex === selectedColor));
+      list = list.filter((p) => (p.colorways || []).some((c) => c?.hex === selectedColor));
     }
 
     // User-facing sort: "featured" uses the admin order (already applied above)

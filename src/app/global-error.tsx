@@ -1,7 +1,13 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { isStaleBuildError, tryRecoverStaleBuild, hardNavigateHome } from '@/lib/chunkRecovery';
+import React, { useEffect, useRef } from 'react';
+import {
+  getErrorPresentation,
+  tryRecoverStaleBuild,
+  cacheBustingReload,
+  hardNavigateHome,
+  reportClientError,
+} from '@/lib/chunkRecovery';
 
 interface GlobalErrorProps {
   error: Error & { digest?: string };
@@ -10,16 +16,20 @@ interface GlobalErrorProps {
 }
 
 export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
-  const staleBuild = isStaleBuildError(error);
+  const presentation = getErrorPresentation(error);
+  const retryAttemptsRef = useRef(0);
 
   useEffect(() => {
     console.error('[Global Error Boundary]', error);
+    reportClientError(error, 'global');
     tryRecoverStaleBuild(error);
   }, [error]);
 
   const handleRetry = () => {
-    if (staleBuild) {
-      window.location.reload();
+    retryAttemptsRef.current += 1;
+
+    if (presentation.shouldHardReload || retryAttemptsRef.current > 1) {
+      cacheBustingReload();
       return;
     }
     if (typeof retry === 'function') {
@@ -27,7 +37,7 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
     } else if (typeof reset === 'function') {
       reset();
     } else {
-      window.location.reload();
+      cacheBustingReload();
     }
   };
 
@@ -157,15 +167,15 @@ export default function GlobalError({ error, reset, retry }: GlobalErrorProps) {
               <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
             </svg>
           </div>
-          <div className="badge">Status Code 500 · Atelier Pause</div>
-          <h1>An Unforeseen Interruption</h1>
-          <p>We encountered an unexpected moment while preparing your session. Please retry or return to our main atelier boutique.</p>
-          {error?.digest && (
-            <div className="ref">Reference Code: {error.digest}</div>
+          <div className="badge">{presentation.badge}</div>
+          <h1>{presentation.title}</h1>
+          <p>{presentation.description}</p>
+          {presentation.diagnosticCode && (
+            <div className="ref">{presentation.diagnosticCode}</div>
           )}
           <div className="actions">
             <button onClick={handleRetry} className="btn-primary">
-              Try Again
+              {presentation.retryLabel}
             </button>
             <button
               type="button"

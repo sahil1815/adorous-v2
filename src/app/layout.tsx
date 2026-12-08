@@ -18,6 +18,8 @@ import StorefrontLayoutWrapper from "@/components/layout/StorefrontLayoutWrapper
 import MetaPixel from "@/components/analytics/MetaPixel";
 import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import WebMcpProvider from "@/components/agent/WebMcpProvider";
+import BuildRecoveryListener from "@/components/layout/BuildRecoveryListener";
+import { getServerBuildId } from "@/lib/buildId";
 import { ROOT_JSON_LD } from "@/lib/jsonLd";
 
 const cormorant = Cormorant_Garamond({
@@ -100,6 +102,8 @@ export default function RootLayout({
     process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ||
     process.env.GA_MEASUREMENT_ID;
 
+  const serverBuildId = getServerBuildId();
+
   return (
     <html lang="en" className={`${cormorant.variable} ${jost.variable}`}>
       <head>
@@ -133,6 +137,7 @@ export default function RootLayout({
         <MetaPixel pixelId={fbPixelId} />
         <GoogleAnalytics gaId={gaMeasurementId} />
         <WebMcpProvider />
+        <BuildRecoveryListener initialBuildId={serverBuildId} />
       </body>
     </html>
   );

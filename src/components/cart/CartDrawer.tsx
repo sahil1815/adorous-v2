@@ -7,6 +7,7 @@ import { useCart } from '@/context/CartContext';
 import { useNewVisitorOffer, getItemComparePrice } from '@/context/NewVisitorOfferContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MessageCircle, Truck, ShieldCheck, ChevronDown, Sparkles, Gift, AlertCircle } from 'lucide-react';
 
 export default function CartDrawer() {
@@ -142,18 +143,19 @@ export default function CartDrawer() {
                 {/* Thumbnail */}
                 <div className="relative w-20 h-24 bg-stone shrink-0 border border-line overflow-hidden">
                   {(() => {
-                    const itemImg = item.selectedColor?.image || item.product.featuredImage;
-                    return itemImg.startsWith('data:') || itemImg.startsWith('http') ? (
+                    const itemImg = item.selectedColor?.image || item.product?.featuredImage || '/images/hero/hero-still-life.jpg';
+                    return !canUseNextImage(itemImg) ? (
                       <img
                         src={itemImg}
-                        alt={item.product.name}
+                        alt={item.product?.name || 'Product'}
                         className="w-full h-full object-cover object-center"
                       />
                     ) : (
                       <Image
                         src={itemImg}
-                        alt={item.product.name}
+                        alt={item.product?.name || 'Product'}
                         fill
+                        sizes="80px"
                         className="object-cover object-center"
                       />
                     );

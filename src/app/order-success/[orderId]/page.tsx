@@ -17,6 +17,7 @@ import {
   PhoneCall
 } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
+import { canUseNextImage } from '@/lib/imageOptimization';
 
 interface OrderData {
   orderId: string;
@@ -207,24 +208,35 @@ export default function OrderSuccessPage() {
                   <div key={idx} className="py-3 flex items-center justify-between gap-3">
                     <div className="flex items-center space-x-3 min-w-0">
                       <div className="relative w-12 h-14 bg-stone rounded-xs overflow-hidden shrink-0 border border-line">
-                        <Image
-                          src={item.product.featuredImage}
-                          alt={item.product.name}
-                          fill
-                          sizes="48px"
-                          className="object-cover"
-                        />
+                        {(() => {
+                          const imgSrc = item.product?.featuredImage || '/images/hero/hero-still-life.jpg';
+                          return !canUseNextImage(imgSrc) ? (
+                            <img
+                              src={imgSrc}
+                              alt={item.product?.name || 'Product'}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <Image
+                              src={imgSrc}
+                              alt={item.product?.name || 'Product'}
+                              fill
+                              sizes="48px"
+                              className="object-cover"
+                            />
+                          );
+                        })()}
                       </div>
                       <div className="min-w-0">
                         <h4 className="text-xs font-medium text-ink truncate block">
-                          {item.product.name}
+                          {item.product?.name || 'Boutique Piece'}
                         </h4>
                         <div className="text-[10px] text-text-muted flex items-center gap-1.5 mt-0.5">
                           <span
                             className="w-2 h-2 rounded-full border border-black/20"
-                            style={{ backgroundColor: item.selectedColor.hex }}
+                            style={{ backgroundColor: item.selectedColor?.hex || '#C6A96E' }}
                           />
-                          <span>{item.selectedColor.name}</span>
+                          <span>{item.selectedColor?.name || 'Standard'}</span>
                           {item.selectedSet && <span className="font-semibold text-gold-deep">· Set: {item.selectedSet}</span>}
                           {item.selectedSize && <span>· Size {item.selectedSize}</span>}
                           <span>· Qty {item.quantity}</span>

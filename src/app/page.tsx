@@ -7,6 +7,7 @@ import { getLookbookSettings } from '@/app/actions/lookbookActions';
 import { getAllCategoryHeroSettings } from '@/app/actions/categoryHeroActions';
 import { Product, ProductCategory } from '@/types';
 import ProductCard from '@/components/ui/ProductCard';
+import { canUseNextImage } from '@/lib/imageOptimization';
 import {
   ArrowRight,
   Star,
@@ -339,13 +340,21 @@ export default async function HomePage() {
                 >
                   <div>
                     <div className="relative aspect-square bg-stone overflow-hidden mb-4">
-                      <Image
-                        src={displayImage}
-                        alt={category.name}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
-                        className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
-                      />
+                      {!canUseNextImage(displayImage) ? (
+                        <img
+                          src={displayImage || category.image}
+                          alt={category.name}
+                          className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        />
+                      ) : (
+                        <Image
+                          src={displayImage}
+                          alt={category.name}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 20vw"
+                          className="object-cover object-center group-hover:scale-105 transition-transform duration-500"
+                        />
+                      )}
                     </div>
                   <div className="text-[10px] tracking-[0.15em] uppercase text-text-muted font-medium">
                     {category.count}
@@ -401,29 +410,55 @@ export default async function HomePage() {
             </div>
 
             <div className="lg:col-span-7 grid grid-cols-2 gap-4">
-              <div className="relative aspect-[4/5] bg-sand border border-line overflow-hidden">
-                <Image
-                  src={lookbookSettings.homepageImage1 || '/images/products/jewelry-zari-choker.jpg'}
-                  alt={lookbookSettings.homepageImage1Label || 'Jewelry Artistry'}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute bottom-3 left-3 bg-paper/90 px-3 py-1 text-[10px] tracking-wider uppercase text-gold">
-                  {lookbookSettings.homepageImage1Label || 'Zari Bridal Choker'}
-                </div>
-              </div>
+              {(() => {
+                const img1 = lookbookSettings.homepageImage1 || '/images/products/jewelry-zari-choker.jpg';
+                const img2 = lookbookSettings.homepageImage2 || '/images/products/churi-meher-emerald.jpg';
+                return (
+                  <>
+                    <div className="relative aspect-[4/5] bg-sand border border-line overflow-hidden">
+                      {!canUseNextImage(img1) ? (
+                        <img
+                          src={img1}
+                          alt={lookbookSettings.homepageImage1Label || 'Jewelry Artistry'}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={img1}
+                          alt={lookbookSettings.homepageImage1Label || 'Jewelry Artistry'}
+                          fill
+                          sizes="(max-width: 1024px) 50vw, 30vw"
+                          className="object-cover"
+                        />
+                      )}
+                      <div className="absolute bottom-3 left-3 bg-paper/90 px-3 py-1 text-[10px] tracking-wider uppercase text-gold">
+                        {lookbookSettings.homepageImage1Label || 'Zari Bridal Choker'}
+                      </div>
+                    </div>
 
-              <div className="relative aspect-[4/5] bg-sand border border-line overflow-hidden mt-6">
-                <Image
-                  src={lookbookSettings.homepageImage2 || '/images/products/churi-meher-emerald.jpg'}
-                  alt={lookbookSettings.homepageImage2Label || 'Churi Stack'}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute bottom-3 left-3 bg-paper/90 px-3 py-1 text-[10px] tracking-wider uppercase text-gold">
-                  {lookbookSettings.homepageImage2Label || 'Meher Bangle Stack'}
-                </div>
-              </div>
+                    <div className="relative aspect-[4/5] bg-sand border border-line overflow-hidden mt-6">
+                      {!canUseNextImage(img2) ? (
+                        <img
+                          src={img2}
+                          alt={lookbookSettings.homepageImage2Label || 'Churi Stack'}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={img2}
+                          alt={lookbookSettings.homepageImage2Label || 'Churi Stack'}
+                          fill
+                          sizes="(max-width: 1024px) 50vw, 30vw"
+                          className="object-cover"
+                        />
+                      )}
+                      <div className="absolute bottom-3 left-3 bg-paper/90 px-3 py-1 text-[10px] tracking-wider uppercase text-gold">
+                        {lookbookSettings.homepageImage2Label || 'Meher Bangle Stack'}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         </div>

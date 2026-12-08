@@ -157,10 +157,10 @@ export default function Header() {
                     aria-label="My Account"
                   >
                     <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gold/15 text-gold-deep border border-gold/40 flex items-center justify-center text-[9px] sm:text-[10px] font-semibold uppercase">
-                      {customer.fullName.charAt(0)}
+                      {(customer.fullName || 'C').charAt(0)}
                     </div>
                     <span className="hidden md:inline-block text-[11px] font-medium tracking-wider uppercase max-w-[80px] truncate">
-                      {customer.fullName.split(' ')[0]}
+                      {(customer.fullName || 'Client').split(' ')[0]}
                     </span>
                     <ChevronDown className={`w-3 h-3 text-ink/60 transition-transform ${accountMenuOpen ? 'rotate-180' : ''}`} />
                   </button>

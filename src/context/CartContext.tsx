@@ -35,20 +35,90 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 const FREE_SHIPPING_THRESHOLD = 2000;
 
+const DEFAULT_COLORWAY: Colorway = {
+  id: 'standard',
+  name: 'Standard',
+  hex: '#C6A96E',
+  inStock: true,
+};
+
+const FALLBACK_PRODUCT_IMAGE = '/images/hero/hero-still-life.jpg';
+
+/**
+ * Validates and normalizes cart items hydrated from localStorage so malformed,
+ * partial, or legacy browser storage entries can never crash CartDrawer or Checkout.
+ */
+function sanitizeCartItems(raw: unknown): CartItem[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: CartItem[] = [];
+
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const item = entry as Partial<CartItem>;
+    const prod = item.product as Partial<Product> | undefined;
+    if (!prod || typeof prod !== 'object' || (!prod.id && !prod.slug)) continue;
+
+    const safeColorways: Colorway[] = Array.isArray(prod.colorways)
+      ? prod.colorways.filter((c): c is Colorway => Boolean(c && typeof c === 'object' && (c.id || c.name)))
+      : [];
+
+    const rawColor = item.selectedColor as Partial<Colorway> | undefined;
+    const safeColor: Colorway =
+      rawColor && typeof rawColor === 'object'
+        ? {
+            ...DEFAULT_COLORWAY,
+            ...rawColor,
+            id: String(rawColor.id || rawColor.name || safeColorways[0]?.id || DEFAULT_COLORWAY.id),
+            name: String(rawColor.name || safeColorways[0]?.name || DEFAULT_COLORWAY.name),
+            hex: String(rawColor.hex || safeColorways[0]?.hex || DEFAULT_COLORWAY.hex),
+            inStock: rawColor.inStock !== false,
+            image: typeof rawColor.image === 'string' && rawColor.image.trim() ? rawColor.image : null,
+          }
+        : safeColorways[0] || DEFAULT_COLORWAY;
+
+    const safeFeaturedImage =
+      (typeof prod.featuredImage === 'string' && prod.featuredImage.trim()) ||
+      safeColor.image ||
+      FALLBACK_PRODUCT_IMAGE;
+
+    const safeProduct: Product = {
+      ...(prod as Product),
+      id: String(prod.id || prod.slug),
+      slug: String(prod.slug || prod.id),
+      name: String(prod.name || 'Boutique Piece'),
+      price: Number.isFinite(Number(prod.price)) ? Number(prod.price) : 0,
+      featuredImage: safeFeaturedImage,
+      colorways: safeColorways.length > 0 ? safeColorways : [safeColor],
+    };
+
+    const qty = Number(item.quantity);
+    valid.push({
+      product: safeProduct,
+      selectedColor: safeColor,
+      selectedSize: typeof item.selectedSize === 'string' ? item.selectedSize : undefined,
+      selectedSet: typeof item.selectedSet === 'string' ? item.selectedSet : undefined,
+      customNote: typeof item.customNote === 'string' ? item.customNote : undefined,
+      quantity: Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 1,
+    });
+  }
+
+  return valid;
+}
+
 /**
  * Robust canonical deduplication key for cart items.
  * Matches by product URL/slug (or ID) + colorway colorId (or name/ID) + size + custom note.
  * Prevents duplicate items when colorway internal UUIDs change between DB restores or catalogue updates.
  */
 function getCartItemKey(
-  product: { id: string; slug?: string },
-  selectedColor: { id: string; colorId?: string; name: string },
+  product: { id?: string; slug?: string } | undefined,
+  selectedColor: { id?: string; colorId?: string; name?: string } | undefined,
   size?: string,
   customNote?: string,
   selectedSet?: string
 ): string {
-  const prodKey = (product.slug || product.id || '').trim().toLowerCase();
-  const colorKey = (selectedColor.colorId || selectedColor.name || selectedColor.id || '').trim().toLowerCase();
+  const prodKey = (product?.slug || product?.id || '').trim().toLowerCase();
+  const colorKey = (selectedColor?.colorId || selectedColor?.name || selectedColor?.id || '').trim().toLowerCase();
   const sizeKey = (size || 'default').trim().toLowerCase();
   const setKey = (selectedSet || 'default').trim().toLowerCase();
   const noteKey = (customNote || '').trim();
@@ -251,20 +321,26 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem('adorous_cart');
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setItems(parsed);
+        const sanitized = sanitizeCartItems(JSON.parse(saved));
+        if (sanitized.length > 0) {
+          setItems(sanitized);
           // Immediately perform authoritative background sync
-          processAndSyncCart(parsed).then((synced) => {
-            setItems(synced);
+          processAndSyncCart(sanitized).then((synced) => {
+            const cleanSynced = sanitizeCartItems(synced);
+            setItems(cleanSynced);
             try {
-              localStorage.setItem('adorous_cart', JSON.stringify(synced));
+              localStorage.setItem('adorous_cart', JSON.stringify(cleanSynced));
             } catch {}
           });
+        } else {
+          localStorage.removeItem('adorous_cart');
         }
       }
     } catch (e) {
       console.error('Failed to load cart', e);
+      try {
+        localStorage.removeItem('adorous_cart');
+      } catch {}
     }
     setIsLoaded(true);
   }, [processAndSyncCart]);
@@ -391,7 +467,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addToCart = (product: Product, selectedColor?: Colorway, selectedSize?: string, quantity: number = 1, customNote?: string, selectedSet?: string) => {
-    const color = selectedColor || product.colorways[0];
+    const color = selectedColor || product.colorways?.[0] || DEFAULT_COLORWAY;
     addItem(product, color, selectedSize, quantity, customNote, selectedSet);
   };
 
@@ -462,10 +538,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = items.reduce((sum, item) => sum + (Number(item.product.price) || 0) * item.quantity, 0);
+  const totalItems = items.reduce((sum, item) => sum + (Number(item?.quantity) || 0), 0);
+  const subtotal = items.reduce((sum, item) => sum + (Number(item?.product?.price) || 0) * (Number(item?.quantity) || 0), 0);
   const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD - subtotal);
-  const hasOutOfStockItems = items.some((item) => isColorwayOutOfStock(item.product, item.selectedColor));
+  const hasOutOfStockItems = items.some((item) => item?.product && isColorwayOutOfStock(item.product, item.selectedColor));
 
   return (
     <CartContext.Provider
