@@ -29,16 +29,21 @@ export default function AdminLoginPage() {
     setErrorMsg('');
     setIsSubmitting(true);
 
-    const result = await adminLogin(pin, username);
-    if (result.success) {
-      // Small delay for UI smoothness
-      setTimeout(() => {
-        // We use window.location.href here to force a hard reload so the layout
-        // fetches the fresh session properly.
-        window.location.href = '/admin';
-      }, 400);
-    } else {
-      setErrorMsg(result.error || 'Access denied. Invalid credentials.');
+    try {
+      const result = await adminLogin(pin, username);
+      if (result?.success) {
+        // Small delay for UI smoothness
+        setTimeout(() => {
+          // Force a hard reload so the layout fetches the fresh session properly.
+          window.location.href = '/admin';
+        }, 300);
+      } else {
+        setErrorMsg(result?.error || 'Access denied. Invalid credentials.');
+        setIsSubmitting(false);
+      }
+    } catch (err) {
+      console.error('[AdminLoginPage] Login request failed:', err);
+      setErrorMsg('Connection or server error while signing in. Please refresh the page and try again.');
       setIsSubmitting(false);
     }
   };

@@ -78,26 +78,34 @@ export async function adminLogin(pin: string, username: string = 'admin') {
   const isValidPin = safeStringEqual(cleanPin, MASTER_PIN);
 
   if (isValidUser && isValidPin) {
-    // Reset rate limiter on successful authentication
-    failedAttemptsMap.delete(ipKey);
+    try {
+      // Reset rate limiter on successful authentication
+      failedAttemptsMap.delete(ipKey);
 
-    const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-    const session = await encrypt({
-      username: cleanUser,
-      role: 'Atelier Director',
-      expires: expires.toISOString(),
-    });
+      const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+      const session = await encrypt({
+        username: cleanUser,
+        role: 'Atelier Director',
+        expires: expires.toISOString(),
+      });
 
-    const cookieStore = await cookies();
-    cookieStore.set('adorous_admin_session', session, {
-      expires,
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-    });
+      const cookieStore = await cookies();
+      cookieStore.set('adorous_admin_session', session, {
+        expires,
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+      });
 
-    return { success: true };
+      return { success: true };
+    } catch (err) {
+      console.error('[adminLogin] Failed to create admin session:', err);
+      return {
+        success: false,
+        error: 'Unable to initialize secure admin session. Please check server configuration.',
+      };
+    }
   }
 
   // 3. Failed attempt: increment counter and apply timing defense

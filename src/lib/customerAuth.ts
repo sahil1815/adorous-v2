@@ -5,12 +5,25 @@ import { SignJWT, jwtVerify } from 'jose';
 const CUSTOMER_COOKIE_NAME = 'adorous_customer_token';
 const CUSTOMER_TOKEN_AUDIENCE = 'adorous-customer';
 
-function getCustomerSecretKey(): Uint8Array | null {
-  const rawSecret = (process.env.CUSTOMER_JWT_SECRET || process.env.JWT_SECRET || '').trim();
-  if (!rawSecret || rawSecret.length < 32) {
+async function sha256Bytes(input: string): Promise<Uint8Array> {
+  const data = new TextEncoder().encode(input);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  return new Uint8Array(digest);
+}
+
+async function getCustomerSecretKey(): Promise<Uint8Array | null> {
+  const explicitSecret = (process.env.CUSTOMER_JWT_SECRET || process.env.JWT_SECRET || '').trim();
+  if (explicitSecret.length >= 16) {
+    return sha256Bytes(`adorous-customer-v1:${explicitSecret}`);
+  }
+
+  const dbUrl = (process.env.DATABASE_URL || process.env.DATABASE_URL_POOLED || '').trim();
+  const adminPin = (process.env.ADMIN_PIN || '').trim();
+  if (!dbUrl && !adminPin) {
     return null;
   }
-  return new TextEncoder().encode(`customer:${rawSecret}`);
+
+  return sha256Bytes(`adorous-customer-derived-v1:${dbUrl}:${adminPin}`);
 }
 
 export interface CustomerTokenPayload {
@@ -41,9 +54,9 @@ export function verifyPassword(password: string, combinedHash: string): boolean 
 
 // ── Customer JWT Session ──
 export async function signCustomerToken(payload: CustomerTokenPayload): Promise<string> {
-  const encodedKey = getCustomerSecretKey();
+  const encodedKey = await getCustomerSecretKey();
   if (!encodedKey) {
-    throw new Error('Server configuration error: CUSTOMER_JWT_SECRET (or JWT_SECRET) must be set and at least 32 characters long.');
+    throw new Error('Server configuration error: CUSTOMER_JWT_SECRET (or JWT_SECRET) is not configured on the server.');
   }
 
   return new SignJWT({ ...payload })
@@ -56,7 +69,7 @@ export async function signCustomerToken(payload: CustomerTokenPayload): Promise<
 
 export async function verifyCustomerToken(token: string): Promise<CustomerTokenPayload | null> {
   if (!token) return null;
-  const encodedKey = getCustomerSecretKey();
+  const encodedKey = await getCustomerSecretKey();
   if (!encodedKey) return null;
 
   try {
