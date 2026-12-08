@@ -79,6 +79,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
       content_name: product.name,
       content_category: product.categoryLabel || product.category,
       content_ids: [product.id],
+      contents: [{ id: product.id, quantity: 1, item_price: product.price }],
       content_type: 'product',
       value: product.price,
       currency: 'BDT',

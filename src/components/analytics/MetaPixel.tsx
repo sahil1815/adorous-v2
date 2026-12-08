@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from 'next/navigation';
 import Script from 'next/script';
 import { useEffect, useRef, Suspense } from 'react';
-import { setPixelId, pageview } from '@/lib/fpixel';
+import { setPixelId, pageview, getExternalId, updateAdvancedMatching } from '@/lib/fpixel';
 
 function MetaPixelTracker() {
   const pathname = usePathname();
@@ -11,10 +11,31 @@ function MetaPixelTracker() {
   const isFirstRender = useRef(true);
 
   useEffect(() => {
-    // Skip initial mount because the inline Script already triggers the initial PageView
+    // Ensure persistent external_id and country Advanced Matching are initialized client-side
+    const eid = getExternalId();
+    updateAdvancedMatching({ externalId: eid, country: 'bd' }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    // On initial mount, inline Script fires browser PageView with __AF_INITIAL_PV_ID__.
+    // Wait briefly for the afterInteractive script & _fbp cookie, then mirror that exact
+    // eventID to server CAPI once for clean deduplication.
     if (isFirstRender.current) {
       isFirstRender.current = false;
-      return;
+      let attempts = 0;
+      const timer = window.setInterval(() => {
+        attempts += 1;
+        const initialEventId = (window as any).__AF_INITIAL_PV_ID__ as string | undefined;
+        const hasFbp = typeof document !== 'undefined' && document.cookie.includes('_fbp=');
+        if ((initialEventId && hasFbp) || attempts >= 12) {
+          window.clearInterval(timer);
+          if (initialEventId && !(window as any).__AF_INITIAL_PV_CAPI_SENT__) {
+            (window as any).__AF_INITIAL_PV_CAPI_SENT__ = true;
+            pageview(initialEventId);
+          }
+        }
+      }, 120);
+      return () => window.clearInterval(timer);
     }
     if (pathname) {
       pageview();
@@ -61,9 +82,32 @@ export default function MetaPixel({ pixelId }: MetaPixelProps) {
             t.src=v;s=b.getElementsByTagName(e)[0];
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
-            fbq('set', 'autoConfig', false, '${activePixelId}');
-            fbq('init', '${activePixelId}');
-            fbq('track', 'PageView');
+            (function(){
+              var matchData = { country: 'bd' };
+              try {
+                var cached = localStorage.getItem('adorous_fb_match_v1');
+                if (cached) {
+                  var parsed = JSON.parse(cached);
+                  if (parsed && typeof parsed === 'object') {
+                    for (var k in parsed) {
+                      if (parsed[k]) matchData[k] = parsed[k];
+                    }
+                  }
+                }
+                var eid = localStorage.getItem('adorous_fb_eid');
+                if (!eid) {
+                  eid = 'af_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+                  localStorage.setItem('adorous_fb_eid', eid);
+                }
+                if (!matchData.external_id) matchData.external_id = eid;
+                var sec = window.location.protocol === 'https:' ? '; Secure' : '';
+                document.cookie = '_af_eid=' + encodeURIComponent(eid) + '; path=/; max-age=31536000; SameSite=Lax' + sec;
+              } catch (err) {}
+              var pvId = 'pv_' + Date.now() + '_' + Math.random().toString(36).slice(2, 11);
+              window.__AF_INITIAL_PV_ID__ = pvId;
+              fbq('init', '${activePixelId}', matchData);
+              fbq('track', 'PageView', {}, { eventID: pvId });
+            })();
           `,
         }}
       />

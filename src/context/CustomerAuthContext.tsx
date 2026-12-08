@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { CustomerProfile } from '@/types';
+import { updateAdvancedMatching } from '@/lib/fpixel';
 import {
   getCurrentCustomerAction,
   customerLoginAction,
@@ -58,6 +59,19 @@ export function CustomerAuthProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     refreshCustomer();
   }, [refreshCustomer]);
+
+  // Sync logged-in customer details to Meta Pixel Manual Advanced Matching (hashed client-side)
+  useEffect(() => {
+    if (!customer) return;
+    updateAdvancedMatching({
+      customerId: customer.id,
+      fullName: customer.fullName,
+      phone: customer.phone,
+      email: customer.email,
+      district: customer.district,
+      country: 'bd',
+    }).catch(() => {});
+  }, [customer]);
 
   const login = async (identifier: string, password: string) => {
     setIsLoading(true);

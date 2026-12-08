@@ -18,7 +18,12 @@ import { type PaymentSettingsData, DEFAULT_PAYMENT_SETTINGS } from '@/lib/paymen
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
 import { canUseNextImage } from '@/lib/imageOptimization';
-import { event as trackFbEvent } from '@/lib/fpixel';
+import {
+  event as trackFbEvent,
+  updateAdvancedMatching,
+  getExternalId,
+  readCookie,
+} from '@/lib/fpixel';
 import { trackBeginCheckout, trackPurchase } from '@/lib/gtag';
 import {
   ShieldCheck,
@@ -106,8 +111,14 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (items.length > 0) {
       trackFbEvent('InitiateCheckout', {
+        content_type: 'product',
         num_items: items.reduce((sum, item) => sum + item.quantity, 0),
         content_ids: items.map((item) => item.product.id),
+        contents: items.map((item) => ({
+          id: item.product.id,
+          quantity: item.quantity,
+          item_price: item.product.price,
+        })),
         value: subtotal,
         currency: 'BDT',
       });
@@ -310,6 +321,18 @@ export default function CheckoutPage() {
 
     const sid = draftSessionId || readStoredDraftSessionId();
     if (!sid) return;
+
+    // Warm Meta Pixel Advanced Matching as customer enters contact info (hashed client-side)
+    if (phone.trim() || email.trim() || fullName.trim() || selectedDistrict.trim()) {
+      updateAdvancedMatching({
+        customerId: customer?.id,
+        fullName: fullName || undefined,
+        phone: phone || undefined,
+        email: email || undefined,
+        district: selectedDistrict || undefined,
+        country: 'bd',
+      }).catch(() => {});
+    }
 
     saveDraftCheckoutAction({
       sessionId: sid,
@@ -542,10 +565,14 @@ export default function CheckoutPage() {
     setIsSubmitting(true);
 
     const activeSid = draftSessionId || readStoredDraftSessionId();
+    const resolvedFbExternalId = customer?.id || getExternalId() || activeSid || undefined;
 
     const orderData = {
       draftSessionId: activeSid || undefined,
       customerUserId: customer?.id || null,
+      fbExternalId: resolvedFbExternalId,
+      fbp: readCookie('_fbp'),
+      fbc: readCookie('_fbc'),
       createdAt: new Date().toISOString(),
       customer: {
         fullName,
@@ -602,18 +629,37 @@ export default function CheckoutPage() {
           console.warn('Storage write error:', storageErr);
         }
 
-        // Fire Meta Pixel Purchase event with unique eventID
+        // Push hashed Manual Advanced Matching to Meta Pixel BEFORE firing Purchase
+        // so browser Pixel (and any CAPI Gateway mirror) carries Phone, Name, City, Country, Email, External ID
+        await updateAdvancedMatching({
+          customerId: customer?.id,
+          externalId: resolvedFbExternalId,
+          fullName,
+          phone: orderData.customer.phone,
+          email: email || undefined,
+          district: selectedDistrict,
+          country: 'bd',
+        });
+
+        // Fire Meta Pixel Purchase event with unique eventID (server CAPI already dispatched by createOrder)
         trackFbEvent(
           'Purchase',
           {
             content_type: 'product',
             content_ids: items.map((item) => item.product?.id || (item as any).id),
+            contents: items.map((item) => ({
+              id: item.product?.id || (item as any).id,
+              quantity: item.quantity || 1,
+              item_price: Number(item.product?.price || (item as any).price) || 0,
+            })),
             value: Number(grandTotal) || 0,
             currency: 'BDT',
             num_items: items.reduce((sum, item) => sum + (item.quantity || 1), 0),
+            order_id: assignedOrderId,
           },
           {
             eventID: assignedOrderId,
+            skipCapi: true,
           }
         );
 

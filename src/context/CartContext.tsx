@@ -399,8 +399,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     trackFbEvent('AddToCart', {
       content_name: product.name,
+      content_category: product.categoryLabel || product.category,
       content_ids: [product.id],
+      contents: [{ id: product.id, quantity, item_price: product.price }],
       content_type: 'product',
+      num_items: quantity,
       value: product.price * quantity,
       currency: 'BDT',
     });
@@ -459,6 +462,23 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         }
       }
       return updated;
+    });
+
+    const totalQty = validItems.reduce((sum, e) => sum + e.quantity, 0);
+    const totalVal = validItems.reduce((sum, e) => sum + e.product.price * e.quantity, 0);
+    trackFbEvent('AddToCart', {
+      content_name: validItems[0].product.name,
+      content_category: validItems[0].product.categoryLabel || validItems[0].product.category,
+      content_ids: Array.from(new Set(validItems.map((e) => e.product.id))),
+      contents: validItems.map((e) => ({
+        id: e.product.id,
+        quantity: e.quantity,
+        item_price: e.product.price,
+      })),
+      content_type: 'product',
+      num_items: totalQty,
+      value: totalVal,
+      currency: 'BDT',
     });
 
     if (openDrawer) {

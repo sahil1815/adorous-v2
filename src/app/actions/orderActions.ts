@@ -2,12 +2,13 @@
 
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { deductStockAction } from './productActions';
 import { getWelcomeOfferSettings } from './welcomeOfferActions';
 import { getPaymentSettings } from './paymentSettingsActions';
 import { generateNextOrderId } from '@/lib/orderId';
 import { verifyAdminSession } from '@/lib/adminAuth';
-import { sendMetaCapiEvent } from '@/lib/metaCapi';
+import { captureMetaRequestContext, sendMetaCapiEvent } from '@/lib/metaCapi';
 import { markMatchingDraftCheckoutsConverted } from '@/lib/draftConversion';
 
 export async function createOrder(orderData: any) {
@@ -325,23 +326,38 @@ export async function createOrder(orderData: any) {
       orderCreatedAt: order.createdAt,
     });
 
-    // Dispatch server-side Meta Conversions API (CAPI) Purchase event for 100% conversion tracking
+    // Dispatch server-side Meta Conversions API (CAPI) Purchase event via Next.js after()
+    // so the request completes cleanly without blocking checkout response or dropping the fetch
     try {
-      sendMetaCapiEvent({
+      const metaRequestContext = await captureMetaRequestContext();
+      const resolvedExternalId =
+        orderData.customerUserId ||
+        orderData.fbExternalId ||
+        metaRequestContext.externalIdCookie ||
+        orderData.draftSessionId ||
+        undefined;
+
+      const capiParams = {
         eventName: 'Purchase',
         eventId: finalOrderId, // Exact match with browser pixel trackFbEvent eventID
-        eventSourceUrl: 'https://adorousfashion.store/checkout',
+        eventSourceUrl: metaRequestContext.referer || 'https://adorousfashion.store/checkout',
+        requestContext: metaRequestContext,
         userData: {
           fullName: orderData.customer?.fullName,
           phone: orderData.customer?.phone,
           email: orderData.customer?.email,
           district: orderData.customer?.district,
+          country: 'bd',
+          externalId: resolvedExternalId,
+          fbp: orderData.fbp || undefined,
+          fbc: orderData.fbc || undefined,
         },
         customData: {
           currency: 'BDT',
           value: validatedGrandTotal,
           order_id: finalOrderId,
-          content_ids: order.items.map((i) => i.productId).filter(Boolean) as string[],
+          content_type: 'product',
+          content_ids: order.items.map((i) => i.productId || i.productName).filter(Boolean) as string[],
           num_items: order.items.reduce((sum, i) => sum + i.quantity, 0),
           contents: order.items.map((i) => ({
             id: i.productId || i.productName,
@@ -349,9 +365,16 @@ export async function createOrder(orderData: any) {
             item_price: i.price,
           })),
         },
-      }).catch((capiErr) => console.warn('[createOrder] Background Meta CAPI notification warning:', capiErr));
+      };
+
+      after(async () => {
+        const capiResult = await sendMetaCapiEvent(capiParams);
+        if (!capiResult.success) {
+          console.warn('[createOrder] Meta CAPI Purchase dispatch warning:', capiResult.error);
+        }
+      });
     } catch (capiError) {
-      // Non-blocking
+      console.warn('[createOrder] Meta CAPI scheduling error:', capiError);
     }
 
     try {
