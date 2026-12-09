@@ -54,9 +54,16 @@ function CustomTooltip({ active, payload, label, compareWithPrevious }: CustomTo
           </div>
 
           <div className="flex items-center justify-between text-sky-300">
-            <span>Order Volume:</span>
+            <span>Valid Orders:</span>
             <strong className="font-mono">{point?.ordersCount ?? 0} orders</strong>
           </div>
+
+          {point && point.totalOrdersCount !== point.ordersCount && (
+            <div className="flex items-center justify-between text-zinc-400 text-[11px]">
+              <span>Total Placed (incl. RTO/Cancel):</span>
+              <span className="font-mono">{point.totalOrdersCount} orders</span>
+            </div>
+          )}
 
           {compareWithPrevious && point?.prevRevenue !== undefined && (
             <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-zinc-400 text-[11px]">
@@ -76,6 +83,9 @@ export default function RevenueTrendChart({
   compareWithPrevious,
 }: RevenueTrendChartProps) {
   const [viewMode, setViewMode] = useState<'dual' | 'gross_net' | 'delivered'>('dual');
+
+  const hasPriorData =
+    compareWithPrevious && trendData.some((pt) => (pt.prevRevenue ?? 0) > 0);
 
   const ADOROUS_GOLD = '#C6A96E';
   const ADOROUS_EMERALD = '#10b981';
@@ -190,10 +200,10 @@ export default function RevenueTrendChart({
               />
             )}
 
-            <Tooltip content={<CustomTooltip compareWithPrevious={compareWithPrevious} />} />
+            <Tooltip content={<CustomTooltip compareWithPrevious={hasPriorData} />} />
 
-            {/* Ghost Line: Previous Period (when comparison enabled) */}
-            {compareWithPrevious && (
+            {/* Ghost Line: Previous Period (only when comparison enabled and prior data exists) */}
+            {hasPriorData && (
               <Line
                 yAxisId="left"
                 type="monotone"
@@ -292,23 +302,43 @@ export default function RevenueTrendChart({
       {/* Chart Legend / Footnote */}
       <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between text-xs text-zinc-400 gap-2">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center space-x-1.5">
-            <span className="w-3 h-0.5 bg-gold inline-block" />
-            <span className="text-zinc-300">Net Revenue</span>
-          </div>
           {viewMode === 'dual' && (
-            <div className="flex items-center space-x-1.5">
-              <span className="w-2.5 h-2.5 bg-sky-400/80 inline-block rounded-2xs" />
-              <span className="text-sky-300">Daily Order Count</span>
-            </div>
+            <>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-3 h-0.5 bg-gold inline-block" />
+                <span className="text-zinc-300">Net Revenue</span>
+              </div>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-2.5 h-2.5 bg-sky-400/80 inline-block rounded-2xs" />
+                <span className="text-sky-300">Valid Orders</span>
+              </div>
+            </>
+          )}
+          {viewMode === 'gross_net' && (
+            <>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-3 h-0.5 bg-zinc-400 inline-block" />
+                <span className="text-zinc-300">Gross Logged</span>
+              </div>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-3 h-0.5 bg-gold inline-block" />
+                <span className="text-gold-light">Net Revenue</span>
+              </div>
+            </>
           )}
           {viewMode === 'delivered' && (
-            <div className="flex items-center space-x-1.5">
-              <span className="w-3 h-0.5 bg-emerald-400 inline-block" />
-              <span className="text-emerald-300">Delivered & Remitted Cash</span>
-            </div>
+            <>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-3 h-0.5 bg-emerald-400 inline-block" />
+                <span className="text-emerald-300">Delivered Revenue</span>
+              </div>
+              <div className="flex items-center space-x-1.5">
+                <span className="w-3 h-0.5 border-b border-dashed border-gold inline-block" />
+                <span className="text-gold-light">Total Pipeline</span>
+              </div>
+            </>
           )}
-          {compareWithPrevious && (
+          {hasPriorData && (
             <div className="flex items-center space-x-1.5">
               <span className="w-3 h-0.5 bg-zinc-500 inline-block border-b border-dashed border-zinc-400" />
               <span className="text-zinc-500">Prior Period Baseline</span>

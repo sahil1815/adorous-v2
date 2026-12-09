@@ -69,7 +69,18 @@ function DeltaBadge({
   delta?: KpiMetric['delta'];
   isInverseGood?: boolean;
 }) {
-  if (!delta || delta.percentChange === null) return null;
+  if (!delta) return null;
+
+  if (delta.percentChange === null) {
+    return (
+      <div
+        className="inline-flex items-center px-1.5 py-0.5 rounded-xs border text-[10px] font-mono font-bold tracking-tight text-zinc-400 bg-zinc-800/60 border-zinc-700/50"
+        title="No baseline in prior period"
+      >
+        New
+      </div>
+    );
+  }
 
   const isUp = delta.trend === 'up';
   const isDown = delta.trend === 'down';
@@ -92,7 +103,8 @@ function DeltaBadge({
       {isDown && <TrendingDown className="w-3 h-3 shrink-0" />}
       <span>
         {isUp ? '+' : isDown ? '-' : ''}
-        {delta.percentChange}%
+        {delta.percentChange}
+        {delta.unit === 'pp' ? ' pp' : '%'}
       </span>
     </div>
   );

@@ -107,12 +107,24 @@ export default function DateRangeSelector({
 
         {/* Comparison toggle and Export button */}
         <div className="flex items-center gap-3 shrink-0">
-          <label className="flex items-center space-x-2 text-xs text-zinc-300 cursor-pointer select-none">
+          <label
+            className={`flex items-center space-x-2 text-xs select-none ${
+              config.preset === 'all'
+                ? 'text-zinc-500 cursor-not-allowed'
+                : 'text-zinc-300 cursor-pointer'
+            }`}
+            title={
+              config.preset === 'all'
+                ? 'Prior period comparison is not applicable for All Time'
+                : 'Compare metrics against the immediately preceding period'
+            }
+          >
             <input
               type="checkbox"
-              checked={compareWithPrevious}
+              checked={compareWithPrevious && config.preset !== 'all'}
+              disabled={config.preset === 'all'}
               onChange={(e) => onToggleCompare(e.target.checked)}
-              className="accent-gold rounded-xs w-3.5 h-3.5 cursor-pointer"
+              className="accent-gold rounded-xs w-3.5 h-3.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
             />
             <span className="font-medium">Compare to prior period</span>
           </label>
@@ -138,7 +150,7 @@ export default function DateRangeSelector({
               {formatDisplayDate(dateRange.start)} – {formatDisplayDate(dateRange.end)}
             </strong>
           </span>
-          {compareWithPrevious && (
+          {compareWithPrevious && config.preset !== 'all' && (
             <>
               <span className="text-zinc-600">vs</span>
               <span>

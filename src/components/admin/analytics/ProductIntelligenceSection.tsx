@@ -23,9 +23,13 @@ export default function ProductIntelligenceSection({
 }: ProductIntelligenceSectionProps) {
   const [productSort, setProductSort] = useState<'revenue' | 'units'>('revenue');
 
-  const sortedProducts = [...topProducts].sort((a, b) =>
-    productSort === 'revenue' ? b.revenue - a.revenue : b.unitsSold - a.unitsSold
-  );
+  const sortedProducts = [...topProducts]
+    .sort((a, b) =>
+      productSort === 'revenue'
+        ? b.revenue - a.revenue || b.unitsSold - a.unitsSold
+        : b.unitsSold - a.unitsSold || b.revenue - a.revenue
+    )
+    .slice(0, 6);
 
   return (
     <div className="space-y-6">
@@ -57,7 +61,7 @@ export default function ProductIntelligenceSection({
                 Top Performing Products
               </h3>
               <span className="text-xs text-zinc-400 font-medium">
-                Ranked by customer demand and realized revenue
+                Ranked by realized net merchandise revenue (post-discount, excl. shipping)
               </span>
             </div>
 
@@ -148,11 +152,11 @@ export default function ProductIntelligenceSection({
                       <span className="text-emerald-400 font-mono">{p.shareOfRevenue}% share</span>
                     </div>
 
-                    {/* Mini progress bar */}
+                    {/* Mini progress bar (true proportional scale) */}
                     <div className="w-24 bg-white/10 rounded-full h-1 mt-1.5 overflow-hidden ml-auto">
                       <div
                         className="bg-gold h-full rounded-full"
-                        style={{ width: `${Math.min(100, p.shareOfRevenue * 2)}%` }}
+                        style={{ width: `${Math.min(100, Math.max(0, p.shareOfRevenue))}%` }}
                       />
                     </div>
                   </div>
@@ -190,11 +194,11 @@ export default function ProductIntelligenceSection({
                 <div className="w-full bg-[#121212] rounded-xs h-2 overflow-hidden flex border border-white/5">
                   <div
                     className="bg-gold h-full transition-all duration-500"
-                    style={{ width: `${cat.percentage}%` }}
+                    style={{ width: `${Math.min(100, Math.max(0, cat.percentage))}%` }}
                   />
                 </div>
                 <div className="flex justify-between text-[10px] text-zinc-500 font-mono">
-                  <span>Share of Net Sales</span>
+                  <span>Share of Net Product Sales</span>
                   <span className="text-gold-light font-bold">{cat.percentage}%</span>
                 </div>
               </div>
@@ -231,41 +235,45 @@ export default function ProductIntelligenceSection({
               {couponImpact.totalOrdersWithCoupon}
             </div>
             <span className="text-[11px] text-emerald-400 font-medium block">
-              {couponImpact.couponAdoptionRate}% of total checkouts
+              {couponImpact.couponAdoptionRate}% of valid checkouts
             </span>
           </div>
 
           {/* Card 2: Total Discounts Absorbed */}
           <div className="bg-[#141414] border border-white/5 p-3.5 rounded-xs space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
-              Discounts Absorbed
+              Promo & Online Concessions
             </span>
             <div className="text-2xl font-extrabold text-amber-300 font-mono tracking-tight">
               ৳{formatPrice(couponImpact.totalDiscountGiven)}
             </div>
-            <span className="text-[11px] text-zinc-500 font-medium block">Total price reductions</span>
+            <span className="text-[11px] text-zinc-500 font-medium block">
+              {couponImpact.storeMarkdownGiven > 0
+                ? `+ ৳${formatPrice(couponImpact.storeMarkdownGiven)} catalog markdowns`
+                : 'Valid orders · excl. RTO & cancels'}
+            </span>
           </div>
 
           {/* Card 3: AOV with Coupon */}
           <div className="bg-[#141414] border border-white/5 p-3.5 rounded-xs space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
-              AOV with Voucher
+              AOV with Promo
             </span>
             <div className="text-2xl font-extrabold text-gold-light font-mono tracking-tight">
               ৳{formatPrice(couponImpact.aovWithCoupon)}
             </div>
-            <span className="text-[11px] text-zinc-400 font-medium block">Per discounted basket</span>
+            <span className="text-[11px] text-zinc-400 font-medium block">Per promo/online-discounted order</span>
           </div>
 
           {/* Card 4: AOV Full Price */}
           <div className="bg-[#141414] border border-white/5 p-3.5 rounded-xs space-y-1">
             <span className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold block">
-              AOV Full Price
+              AOV Standard Price
             </span>
             <div className="text-2xl font-extrabold text-zinc-200 font-mono tracking-tight">
               ৳{formatPrice(couponImpact.aovWithoutCoupon)}
             </div>
-            <span className="text-[11px] text-zinc-500 font-medium block">Organic full price checkouts</span>
+            <span className="text-[11px] text-zinc-500 font-medium block">Valid orders without promo code</span>
           </div>
         </div>
 

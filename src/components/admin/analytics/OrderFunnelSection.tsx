@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { FunnelStep, OperationalRates } from './types';
+import { FunnelStep, OperationalRates, MetricDelta } from './types';
 import { formatPrice } from '@/lib/formatPrice';
 import {
   RotateCcw,
@@ -16,6 +16,21 @@ interface OrderFunnelSectionProps {
   compareWithPrevious: boolean;
 }
 
+function formatRateDeltaText(
+  delta: MetricDelta | undefined,
+  labels: { up: string; down: string }
+): string | null {
+  if (!delta || delta.percentChange === null) return null;
+  const suffix = delta.unit === 'pp' ? ' pp' : '%';
+  if (delta.trend === 'neutral' || delta.percentChange === 0) {
+    return `No change (0${suffix})`;
+  }
+  if (delta.trend === 'up') {
+    return `↑ ${labels.up} ${delta.percentChange}${suffix}`;
+  }
+  return `↓ ${labels.down} ${delta.percentChange}${suffix}`;
+}
+
 export default function OrderFunnelSection({
   funnelSteps,
   operationalRates,
@@ -28,10 +43,27 @@ export default function OrderFunnelSection({
     returnedCount,
     cancelledCount,
     deliveredCount,
+    completedCount,
+    activePipelineCount,
+    totalOrders,
+    deliveredShareOfTotal,
+    activeShareOfTotal,
+    returnedShareOfTotal,
+    cancelledShareOfTotal,
     deltaReturnRate,
     deltaCancelRate,
     deltaSuccessRate,
   } = operationalRates;
+
+  const rtoDeltaText = compareWithPrevious
+    ? formatRateDeltaText(deltaReturnRate, { up: 'Up', down: 'Down' })
+    : null;
+  const cancelDeltaText = compareWithPrevious
+    ? formatRateDeltaText(deltaCancelRate, { up: 'Up', down: 'Down' })
+    : null;
+  const successDeltaText = compareWithPrevious
+    ? formatRateDeltaText(deltaSuccessRate, { up: 'Up', down: 'Down' })
+    : null;
 
   return (
     <div className="space-y-4">
@@ -47,7 +79,7 @@ export default function OrderFunnelSection({
             </span>
           </div>
           <p className="text-xs text-zinc-400 font-medium mt-0.5">
-            Stage-by-stage progression from initial checkout to courier handover and successful cash collection.
+            Stage-by-stage progression from initial checkout through verification, courier dispatch, and final delivery.
           </p>
         </div>
         <Layers className="w-4 h-4 text-gold shrink-0" />
@@ -63,12 +95,12 @@ export default function OrderFunnelSection({
                 className={`relative p-3.5 rounded-xs border ${step.borderColor} ${step.bgTint} flex flex-col justify-between space-y-3 transition-all hover:bg-white/5`}
               >
                 {/* Step Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
                     {step.label}
                   </span>
                   <span
-                    className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-xs border"
+                    className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-xs border shrink-0"
                     style={{ borderColor: step.borderColor, color: step.color }}
                   >
                     {step.percentOfTotal}%
@@ -105,23 +137,52 @@ export default function OrderFunnelSection({
           })}
         </div>
 
-        {/* Funnel Progress Visual Bar */}
-        <div className="w-full bg-[#121212] rounded-xs h-2.5 overflow-hidden flex border border-white/5">
-          <div
-            style={{ width: `${deliverySuccessRate}%` }}
-            className="bg-emerald-500 h-full transition-all duration-500"
-            title={`Delivered: ${deliverySuccessRate}%`}
-          />
-          <div
-            style={{ width: `${returnRate}%` }}
-            className="bg-rose-500 h-full transition-all duration-500"
-            title={`Returned: ${returnRate}%`}
-          />
-          <div
-            style={{ width: `${cancelRate}%` }}
-            className="bg-amber-600 h-full transition-all duration-500"
-            title={`Cancelled: ${cancelRate}%`}
-          />
+        {/* 100%-Normalized Outcome Breakdown Bar (All Placed Orders) */}
+        <div className="space-y-2">
+          <div className="w-full bg-[#121212] rounded-xs h-2.5 overflow-hidden flex border border-white/5">
+            <div
+              style={{ width: `${deliveredShareOfTotal}%` }}
+              className="bg-emerald-500 h-full transition-all duration-500"
+              title={`Delivered: ${deliveredCount} of ${totalOrders} (${deliveredShareOfTotal}%)`}
+            />
+            <div
+              style={{ width: `${activeShareOfTotal}%` }}
+              className="bg-sky-400 h-full transition-all duration-500"
+              title={`In Progress / In Transit: ${activePipelineCount} of ${totalOrders} (${activeShareOfTotal}%)`}
+            />
+            <div
+              style={{ width: `${returnedShareOfTotal}%` }}
+              className="bg-rose-500 h-full transition-all duration-500"
+              title={`Returned (RTO): ${returnedCount} of ${totalOrders} (${returnedShareOfTotal}%)`}
+            />
+            <div
+              style={{ width: `${cancelledShareOfTotal}%` }}
+              className="bg-amber-600 h-full transition-all duration-500"
+              title={`Cancelled: ${cancelledCount} of ${totalOrders} (${cancelledShareOfTotal}%)`}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-xs bg-emerald-500 inline-block" />
+                <span>Delivered {deliveredShareOfTotal}% ({deliveredCount})</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-xs bg-sky-400 inline-block" />
+                <span>In Progress {activeShareOfTotal}% ({activePipelineCount})</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-xs bg-rose-500 inline-block" />
+                <span>RTO {returnedShareOfTotal}% ({returnedCount})</span>
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-xs bg-amber-600 inline-block" />
+                <span>Cancelled {cancelledShareOfTotal}% ({cancelledCount})</span>
+              </span>
+            </div>
+            <span className="text-zinc-500">{totalOrders} total placed</span>
+          </div>
         </div>
       </div>
 
@@ -138,29 +199,34 @@ export default function OrderFunnelSection({
 
           <div className="flex items-baseline justify-between">
             <div className="text-3xl font-extrabold text-rose-200 font-mono tracking-tight">
-              {returnRate}%
+              {returnRate !== null ? `${returnRate}%` : '—'}
             </div>
             <span
               className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-xs border ${
-                returnRate <= 5
+                returnRate === null
+                  ? 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50'
+                  : returnRate <= 5
                   ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
                   : returnRate <= 10
                   ? 'bg-amber-950/60 text-amber-300 border-amber-800/50'
                   : 'bg-rose-950/60 text-rose-300 border-rose-800/50'
               }`}
             >
-              {returnRate <= 5 ? 'Healthy (<5%)' : returnRate <= 10 ? 'Attention Needed' : 'High Risk'}
+              {returnRate === null
+                ? 'No Completed'
+                : returnRate <= 5
+                ? 'Healthy (<5%)'
+                : returnRate <= 10
+                ? 'Attention Needed'
+                : 'High Risk'}
             </span>
           </div>
 
-          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-rose-300/80">
-            <span>{returnedCount} parcels returned to atelier</span>
-            {compareWithPrevious && deltaReturnRate && deltaReturnRate.percentChange !== null && (
-              <span className="font-mono text-[11px]">
-                {deltaReturnRate.trend === 'down' ? '↓ Improved' : '↑ Increased'} by{' '}
-                {deltaReturnRate.percentChange}%
-              </span>
-            )}
+          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-rose-300/80 gap-2">
+            <span>
+              {returnedCount} of {completedCount} completed parcels
+            </span>
+            {rtoDeltaText && <span className="font-mono text-[11px] shrink-0">{rtoDeltaText}</span>}
           </div>
         </div>
 
@@ -182,13 +248,12 @@ export default function OrderFunnelSection({
             </span>
           </div>
 
-          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-amber-300/80">
-            <span>{cancelledCount} orders cancelled prior to dispatch</span>
-            {compareWithPrevious && deltaCancelRate && deltaCancelRate.percentChange !== null && (
-              <span className="font-mono text-[11px]">
-                {deltaCancelRate.trend === 'down' ? '↓ Better' : '↑ Higher'} by{' '}
-                {deltaCancelRate.percentChange}%
-              </span>
+          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-amber-300/80 gap-2">
+            <span>
+              {cancelledCount} of {totalOrders} placed orders
+            </span>
+            {cancelDeltaText && (
+              <span className="font-mono text-[11px] shrink-0">{cancelDeltaText}</span>
             )}
           </div>
         </div>
@@ -204,20 +269,29 @@ export default function OrderFunnelSection({
 
           <div className="flex items-baseline justify-between">
             <div className="text-3xl font-extrabold text-emerald-300 font-mono tracking-tight">
-              {deliverySuccessRate}%
+              {deliverySuccessRate !== null ? `${deliverySuccessRate}%` : '—'}
             </div>
-            <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-xs border bg-emerald-950/60 text-emerald-300 border-emerald-800/50">
-              {deliverySuccessRate >= 90 ? 'High Fulfillment' : 'Logistics Action'}
+            <span
+              className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-xs border ${
+                deliverySuccessRate === null
+                  ? 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50'
+                  : 'bg-emerald-950/60 text-emerald-300 border-emerald-800/50'
+              }`}
+            >
+              {deliverySuccessRate === null
+                ? 'No Completed'
+                : deliverySuccessRate >= 90
+                ? 'High Fulfillment'
+                : 'Logistics Action'}
             </span>
           </div>
 
-          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-emerald-300/80">
-            <span>{deliveredCount} parcels paid & completed</span>
-            {compareWithPrevious && deltaSuccessRate && deltaSuccessRate.percentChange !== null && (
-              <span className="font-mono text-[11px]">
-                {deltaSuccessRate.trend === 'up' ? '↑ Up' : '↓ Down'} by{' '}
-                {deltaSuccessRate.percentChange}%
-              </span>
+          <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs text-emerald-300/80 gap-2">
+            <span>
+              {deliveredCount} of {completedCount} completed parcels
+            </span>
+            {successDeltaText && (
+              <span className="font-mono text-[11px] shrink-0">{successDeltaText}</span>
             )}
           </div>
         </div>

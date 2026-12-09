@@ -27,6 +27,7 @@ export default function AdminAnalyticsPage() {
   // Compute all analytics metrics using the custom data engine
   const {
     dateRange,
+    effectiveCompare,
     kpiMetrics,
     funnelSteps,
     operationalRates,
@@ -78,20 +79,20 @@ export default function AdminAnalyticsPage() {
       {/* 3. Section 1: 5 Financial Headline KPI Cards */}
       <FinancialHealthCards
         kpis={kpiMetrics}
-        compareWithPrevious={compareWithPrevious}
+        compareWithPrevious={effectiveCompare}
       />
 
       {/* 4. Section 2: Order Fulfillment Funnel & Operational Health */}
       <OrderFunnelSection
         funnelSteps={funnelSteps}
         operationalRates={operationalRates}
-        compareWithPrevious={compareWithPrevious}
+        compareWithPrevious={effectiveCompare}
       />
 
       {/* 5. Section 3: Revenue & Order Velocity Dynamics (Dual Axis Chart) */}
       <RevenueTrendChart
         trendData={trendData}
-        compareWithPrevious={compareWithPrevious}
+        compareWithPrevious={effectiveCompare}
       />
 
       {/* 6. Section 4: Product Intelligence, SKU Demand & Promo Vouchers */}
