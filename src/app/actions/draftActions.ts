@@ -3,7 +3,9 @@
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { generateNextOrderId } from '@/lib/orderId';
-import { deductStockAction } from './productActions';
+import { deductStockInventory } from '@/lib/inventoryStock';
+import { verifyAdminSession } from '@/lib/adminAuth';
+import { getCustomerSessionFromCookie } from '@/lib/customerAuth';
 import { formatBdPhoneE164 } from '@/lib/phone';
 import {
   markMatchingDraftCheckoutsConverted,
@@ -169,6 +171,11 @@ export async function markDraftCheckoutConvertedAction(
     address?: string | null;
   }
 ) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     if (!sessionId && !customerHints?.phone && !customerHints?.customerUserId) {
       return { success: false };
@@ -213,6 +220,11 @@ export async function convertDraftCheckoutToOrderAction(
   draftId: string,
   options?: ConvertDraftToOrderOptions
 ) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     if (!draftId) {
       return { success: false, error: 'Draft ID is required' };
@@ -347,7 +359,7 @@ export async function convertDraftCheckoutToOrderAction(
 
     // Deduct stock for tracked products
     try {
-      await deductStockAction(
+      await deductStockInventory(
         order.items.map((item) => ({
           productId: item.productId ?? null,
           quantity: item.quantity,
@@ -410,6 +422,11 @@ export async function updateDraftCheckoutStatusAction(
   status: 'abandoned' | 'converted',
   convertedOrderId?: string | null
 ) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     if (!id) return { success: false, error: 'Draft ID is required' };
 
@@ -440,6 +457,11 @@ export async function updateDraftCheckoutStatusAction(
  * Fetches all draft checkouts for the admin dashboard.
  */
 export async function getDraftCheckoutsAction() {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return [];
+  }
+
   try {
     await reconcileConvertedDraftCheckouts();
 
@@ -491,6 +513,11 @@ export async function getDraftCheckoutsAction() {
  * Deletes a draft checkout record.
  */
 export async function deleteDraftCheckoutAction(id: string) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     await prisma.draftCheckout.delete({ where: { id } });
     revalidatePath('/admin/drafts');
@@ -566,12 +593,21 @@ export async function markDraftSignInConvertedAction(
   hints?: { phone?: string | null; email?: string | null }
 ) {
   try {
-    if (!sessionId && !hints?.phone && !hints?.email) return { success: false };
+    const [customerSession, adminSession] = await Promise.all([
+      getCustomerSessionFromCookie(),
+      verifyAdminSession(),
+    ]);
+
+    // Only allow cross-session phone/email conversion hints for the verified signed-in customer or an admin
+    const verifiedPhone = adminSession ? (hints?.phone || null) : (customerSession?.phone || null);
+    const verifiedEmail = adminSession ? (hints?.email || null) : (customerSession?.email || null);
+
+    if (!sessionId && !verifiedPhone && !verifiedEmail) return { success: false };
 
     await markMatchingDraftSignInsConverted({
       sessionId: sessionId || null,
-      phone: hints?.phone || null,
-      email: hints?.email || null,
+      phone: verifiedPhone,
+      email: verifiedEmail,
     });
 
     safeRevalidatePath('/admin/drafts');
@@ -586,6 +622,11 @@ export async function markDraftSignInConvertedAction(
  * Fetches all draft sign-in and registration attempts for admin.
  */
 export async function getDraftSignInsAction() {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return [];
+  }
+
   try {
     await reconcileConvertedDraftSignIns();
 
@@ -617,6 +658,11 @@ export async function getDraftSignInsAction() {
  * Deletes a draft sign-in record.
  */
 export async function deleteDraftSignInAction(id: string) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     await prisma.draftSignIn.delete({ where: { id } });
     revalidatePath('/admin/drafts');
@@ -634,6 +680,11 @@ export async function updateDraftSignInStatusAction(
   id: string,
   status: 'abandoned' | 'converted'
 ) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     if (!id) return { success: false, error: 'Lead ID is required' };
 

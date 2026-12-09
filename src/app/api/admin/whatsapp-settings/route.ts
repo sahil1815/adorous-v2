@@ -1,7 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getWhatsAppSettings, updateWhatsAppVerificationTemplate, resetWhatsAppVerificationTemplate } from '@/app/actions/whatsappSettingsActions';
+import { verifyAdminSession } from '@/lib/adminAuth';
 
 export async function GET() {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const settings = await getWhatsAppSettings();
     return NextResponse.json({ success: true, settings });
@@ -14,6 +23,14 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = await req.json();
 

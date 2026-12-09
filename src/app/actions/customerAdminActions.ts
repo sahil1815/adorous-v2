@@ -1,6 +1,7 @@
 'use server';
 
 import { prisma } from '@/lib/db';
+import { verifyAdminSession } from '@/lib/adminAuth';
 
 export interface AdminCustomerOrderSummary {
   orderId: string;
@@ -62,6 +63,9 @@ export interface CustomersOverviewStats {
 
 // 1. Fetch Registered Patrons
 export async function getAdminRegisteredUsersAction(): Promise<AdminRegisteredCustomer[]> {
+  const session = await verifyAdminSession();
+  if (!session) return [];
+
   try {
     if (!process.env.DATABASE_URL) return [];
 
@@ -121,6 +125,9 @@ export async function getAdminRegisteredUsersAction(): Promise<AdminRegisteredCu
 
 // 2. Fetch Guest Customers (Ordered without an account)
 export async function getAdminGuestCustomersAction(): Promise<AdminGuestCustomer[]> {
+  const session = await verifyAdminSession();
+  if (!session) return [];
+
   try {
     if (!process.env.DATABASE_URL) return [];
 
@@ -192,6 +199,19 @@ export async function getAdminGuestCustomersAction(): Promise<AdminGuestCustomer
 
 // 3. Combined Overview Stats
 export async function getCustomersOverviewStatsAction(): Promise<CustomersOverviewStats> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return {
+      registeredCount: 0,
+      guestCount: 0,
+      totalUniqueBuyers: 0,
+      repeatGuestCount: 0,
+      registeredRevenue: 0,
+      guestRevenue: 0,
+      totalRevenue: 0,
+    };
+  }
+
   try {
     const [registered, guests] = await Promise.all([
       getAdminRegisteredUsersAction(),

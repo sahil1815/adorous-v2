@@ -3,7 +3,7 @@
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { deductStockAction } from './productActions';
+import { deductStockInventory } from '@/lib/inventoryStock';
 import { getWelcomeOfferSettings } from './welcomeOfferActions';
 import { getPaymentSettings } from './paymentSettingsActions';
 import { generateNextOrderId } from '@/lib/orderId';
@@ -306,7 +306,7 @@ export async function createOrder(orderData: any) {
     });
     
     // Deduct stock for tracked products (atomic, safe for concurrent orders)
-    await deductStockAction(
+    await deductStockInventory(
       order.items.map((item) => ({
         productId: item.productId ?? null,
         quantity: item.quantity,

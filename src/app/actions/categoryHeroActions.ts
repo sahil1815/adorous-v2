@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { CATEGORIES } from '@/data/catalogue';
+import { verifyAdminSession } from '@/lib/adminAuth';
 
 export interface CategoryHeroData {
   categorySlug: string;
@@ -93,6 +94,11 @@ export async function setCategoryHeroImage(input: {
   productId?: string;
   productName?: string;
 }): Promise<{ success: boolean; settings?: CategoryHeroData; error?: string }> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     const updated = await prisma.categoryHeroSettings.upsert({
       where: { categorySlug: input.categorySlug },
@@ -133,6 +139,11 @@ export async function setCategoryHeroImage(input: {
 export async function resetCategoryHeroImage(
   categorySlug: string
 ): Promise<{ success: boolean; error?: string }> {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return { success: false, error: 'Unauthorized: Admin authentication required.' };
+  }
+
   try {
     const existing = await prisma.categoryHeroSettings.findUnique({
       where: { categorySlug },

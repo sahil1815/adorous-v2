@@ -728,36 +728,6 @@ export async function updateStockAction(productIdOrSlug: string, stockQty: numbe
   }
 }
 
-export async function deductStockAction(
-  items: { productId: string | null; quantity: number }[]
-) {
-  try {
-    if (!process.env.DATABASE_URL) return { success: true };
-    const trackedItems = items.filter((i) => i.productId);
-    if (trackedItems.length === 0) return { success: true };
-
-    await prisma.$transaction(
-      trackedItems.map((item) =>
-        prisma.product.updateMany({
-          where: { id: item.productId!, stockQty: { not: null, gt: 0 } },
-          data: { stockQty: { decrement: item.quantity } },
-        })
-      )
-    );
-
-    // Mark any tracked products that hit 0 as sold out
-    await prisma.product.updateMany({
-      where: { stockQty: { lte: 0 }, NOT: { stockQty: null } },
-      data: { inStock: false, stockQty: 0 },
-    });
-
-    return { success: true };
-  } catch (error: any) {
-    console.error('[deductStockAction] Error:', error);
-    return { success: false, error: error?.message || 'Failed to deduct stock' };
-  }
-}
-
 export async function updateProductBadgesAction(
   productIdOrSlug: string,
   badges: { isNewDrop?: boolean; isBestseller?: boolean }
@@ -1594,7 +1564,7 @@ export async function syncCartProductsAction(
       if (slugs.length > 0) orClauses.push({ slug: { in: slugs } });
 
       const dbProducts = await prisma.product.findMany({
-        where: { OR: orClauses },
+        where: { OR: orClauses, isHidden: false },
         include: { colorways: true },
       });
 
@@ -1630,7 +1600,7 @@ export async function syncCartProductsAction(
     }
 
     // Fallback: static catalogue
-    const staticMatches = PRODUCTS.filter((p) => ids.includes(p.id) || slugs.includes(p.slug));
+    const staticMatches = PRODUCTS.filter((p) => !p.isHidden && (ids.includes(p.id) || slugs.includes(p.slug)));
     const synced = staticMatches.map((p) => {
       const isOverallInStock = p.inStock !== false && ((p as any).stockQty === null || (p as any).stockQty === undefined || (p as any).stockQty > 0);
       return {

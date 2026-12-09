@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
+import { verifyAdminSession } from '@/lib/adminAuth';
 import {
   DEFAULT_LOOKBOOK_LOOKS,
   DEFAULT_LOOKBOOK_SETTINGS,
@@ -52,6 +53,14 @@ function formatSettings(item: any): LookbookSettingsData {
 }
 
 export async function GET() {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     // 1. Fetch Looks
     let looks: LookbookLook[] = [];
@@ -120,6 +129,14 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const session = await verifyAdminSession();
+  if (!session) {
+    return NextResponse.json(
+      { success: false, error: 'Unauthorized: Admin authentication required.' },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = await req.json();
     const { action } = body;
