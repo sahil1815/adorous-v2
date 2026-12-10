@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import MetaAudienceExportModal from '@/components/admin/MetaAudienceExportModal';
 import type {
   AdminRegisteredCustomer,
   AdminGuestCustomer,
@@ -51,6 +52,9 @@ export default function AdminCustomersPage() {
     type: 'registered' | 'guest';
     data: AdminRegisteredCustomer | AdminGuestCustomer;
   } | null>(null);
+
+  // Meta Value-Based Customer List Export Modal
+  const [isMetaExportOpen, setIsMetaExportOpen] = useState<boolean>(false);
 
   const loadData = async () => {
     setIsLoading(true);
@@ -220,7 +224,17 @@ export default function AdminCustomersPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setIsMetaExportOpen(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-gold/15 hover:bg-gold/25 border border-gold/50 text-gold text-xs font-bold rounded-xs transition-colors cursor-pointer"
+            title="Export Meta Value-Based Customer List CSV (Delivered Orders Only)"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Meta Value CSV</span>
+          </button>
+
           <button
             type="button"
             onClick={handleExportCSV}
@@ -974,6 +988,12 @@ export default function AdminCustomersPage() {
           </div>
         </div>
       )}
+
+      {/* Meta Value-Based Customer List Export Modal (Delivered Orders Only) */}
+      <MetaAudienceExportModal
+        isOpen={isMetaExportOpen}
+        onClose={() => setIsMetaExportOpen(false)}
+      />
     </div>
   );
 }

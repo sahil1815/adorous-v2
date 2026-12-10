@@ -642,6 +642,12 @@ export default function CheckoutPage() {
           country: 'bd',
         });
 
+        // Use server-validated order total so Browser Pixel and Server CAPI match 100%
+        const authoritativeOrderValue =
+          typeof res.order.grandTotal === 'number' && Number.isFinite(res.order.grandTotal)
+            ? res.order.grandTotal
+            : Number(grandTotal) || 0;
+
         // Fire Meta Pixel Purchase event with unique eventID (server CAPI already dispatched by createOrder)
         trackFbEvent(
           'Purchase',
@@ -653,7 +659,7 @@ export default function CheckoutPage() {
               quantity: item.quantity || 1,
               item_price: Number(item.product?.price || (item as any).price) || 0,
             })),
-            value: Number(grandTotal) || 0,
+            value: authoritativeOrderValue,
             currency: 'BDT',
             num_items: items.reduce((sum, item) => sum + (item.quantity || 1), 0),
             order_id: assignedOrderId,
@@ -667,7 +673,7 @@ export default function CheckoutPage() {
         // Fire Google Analytics 4 Purchase event
         trackPurchase({
           transactionId: assignedOrderId,
-          value: Number(grandTotal) || 0,
+          value: authoritativeOrderValue,
           items: items.map((i) => ({
             id: i.product?.id || (i as any).id,
             name: i.product?.name || (i as any).name,

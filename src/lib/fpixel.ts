@@ -1,3 +1,6 @@
+import { normalizePhoneKey } from '@/lib/phone';
+import { normalizeMetaCityForHash } from '@/lib/metaCustomerList';
+
 let runtimePixelId =
   process.env.NEXT_PUBLIC_FACEBOOK_PIXEL_ID ||
   process.env.FACEBOOK_PIXEL_ID ||
@@ -100,20 +103,16 @@ function normalizePhone(phone: string): string | null {
   const trimmed = phone.trim().toLowerCase();
   if (!trimmed) return null;
   if (SHA256_HEX_REGEX.test(trimmed)) return trimmed;
-  const digits = trimmed.replace(/[^0-9]/g, '');
-  if (digits.length < 10) return null;
-  if (digits.startsWith('880')) return digits;
-  if (digits.startsWith('0')) return `88${digits}`;
-  if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
-  return digits;
+  const canonical = normalizePhoneKey(trimmed);
+  if (!canonical || canonical.length < 10) return null;
+  return canonical;
 }
 
 function normalizeCity(city: string): string | null {
   const trimmed = city.trim().toLowerCase();
   if (!trimmed) return null;
   if (SHA256_HEX_REGEX.test(trimmed)) return trimmed;
-  const cleaned = trimmed.replace(/[^a-z]/g, '');
-  return cleaned || null;
+  return normalizeMetaCityForHash(trimmed);
 }
 
 function normalizeNamePart(part: string): string | null {

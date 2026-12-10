@@ -10,7 +10,8 @@ import OrderFunnelSection from '@/components/admin/analytics/OrderFunnelSection'
 import RevenueTrendChart from '@/components/admin/analytics/RevenueTrendChart';
 import ProductIntelligenceSection from '@/components/admin/analytics/ProductIntelligenceSection';
 import CustomerRegionalSection from '@/components/admin/analytics/CustomerRegionalSection';
-import { BarChart3 } from 'lucide-react';
+import MetaAudienceExportModal from '@/components/admin/MetaAudienceExportModal';
+import { BarChart3, Sparkles } from 'lucide-react';
 
 export default function AdminAnalyticsPage() {
   const { orders } = useOrders();
@@ -23,6 +24,7 @@ export default function AdminAnalyticsPage() {
   });
 
   const [compareWithPrevious, setCompareWithPrevious] = useState<boolean>(true);
+  const [isMetaExportOpen, setIsMetaExportOpen] = useState<boolean>(false);
 
   // Compute all analytics metrics using the custom data engine
   const {
@@ -59,7 +61,16 @@ export default function AdminAnalyticsPage() {
           </p>
         </div>
 
-        <div className="flex items-center space-x-2 shrink-0">
+        <div className="flex items-center space-x-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsMetaExportOpen(true)}
+            className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-gold/15 hover:bg-gold/25 border border-gold/50 text-gold text-xs font-bold rounded-xs transition-colors cursor-pointer"
+            title="Export Meta Value-Based Customer List CSV (Delivered Orders Only)"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Meta Value CSV</span>
+          </button>
           <span className="text-xs text-zinc-400 font-mono">
             {orders.length} total database records
           </span>
@@ -117,6 +128,12 @@ export default function AdminAnalyticsPage() {
         </div>
         <div>Calculated in real-time from courier consignment feeds and verified sales logs</div>
       </div>
+
+      {/* Meta Value-Based Customer List Export Modal */}
+      <MetaAudienceExportModal
+        isOpen={isMetaExportOpen}
+        onClose={() => setIsMetaExportOpen(false)}
+      />
     </div>
   );
 }

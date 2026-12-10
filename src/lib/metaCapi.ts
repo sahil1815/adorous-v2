@@ -1,5 +1,7 @@
 import crypto from 'crypto';
 import { cookies, headers } from 'next/headers';
+import { normalizePhoneKey } from '@/lib/phone';
+import { normalizeMetaCityForHash } from '@/lib/metaCustomerList';
 
 const SHA256_HEX_REGEX = /^[a-f0-9]{64}$/;
 const META_GRAPH_API_VERSION = process.env.META_GRAPH_API_VERSION || 'v22.0';
@@ -23,24 +25,21 @@ export function normalizeMetaPhone(phone: string): string | null {
   if (!trimmed) return null;
   if (isAlreadyHashed(trimmed)) return trimmed;
 
-  const digits = trimmed.replace(/[^0-9]/g, '');
-  if (digits.length < 10) return null;
-  if (digits.startsWith('880')) return digits;
-  if (digits.startsWith('0')) return `88${digits}`;
-  if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
-  return digits;
+  const canonical = normalizePhoneKey(trimmed);
+  if (!canonical || canonical.length < 10) return null;
+  return canonical;
 }
 
 /**
  * Meta requires lowercase alphabetical characters only for city (no spaces/punctuation).
- * E.g. "Cox's Bazar" -> "coxsbazar".
+ * Strips parenthetical aliases first so "Dhaka (Metro & Greater)" -> "dhaka"
+ * and "Cox's Bazar" -> "coxsbazar".
  */
 export function normalizeMetaCity(city: string): string | null {
   const trimmed = city.trim().toLowerCase();
   if (!trimmed) return null;
   if (isAlreadyHashed(trimmed)) return trimmed;
-  const cleaned = trimmed.replace(/[^a-z]/g, '');
-  return cleaned || null;
+  return normalizeMetaCityForHash(trimmed);
 }
 
 /**
