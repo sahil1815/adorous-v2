@@ -53,7 +53,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
   const [isAdded, setIsAdded] = useState(false);
   const { addToCart } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const { isOfferActive, discountPercent } = useNewVisitorOffer();
+  const { isOfferActive, discountPercent, freeDelivery } = useNewVisitorOffer();
 
   // Stock status evaluation
   const isAllOutOfStock = isProductOutOfStock(product);
@@ -71,14 +71,16 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
 
   // Flat discount rule:
   // If product already has more discount than discountPercent, keep it as is (exception);
-  // otherwise, make it flat discountPercent.
-  const hasHigherExistingDiscount = isOfferActive && existingDiscountPct > discountPercent;
-  const displayDiscountPct = isOfferActive
+  // otherwise, make it flat discountPercent. When discountPercent is 0 (e.g. Free Delivery only),
+  // preserve existing product pricing untouched.
+  const isPercentOfferActive = isOfferActive && discountPercent > 0;
+  const hasHigherExistingDiscount = isPercentOfferActive && existingDiscountPct > discountPercent;
+  const displayDiscountPct = isPercentOfferActive
     ? (hasHigherExistingDiscount ? existingDiscountPct : discountPercent)
     : existingDiscountPct;
 
   const targetPrice = Math.round(baseOriginalPrice * (1 - discountPercent / 100));
-  const sellingPrice = isOfferActive
+  const sellingPrice = isPercentOfferActive
     ? (hasHigherExistingDiscount ? Math.round(product.price) : Math.min(Math.round(product.price), targetPrice))
     : Math.round(product.price);
 
@@ -177,6 +179,11 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
               }`}
             >
               {displayDiscountPct}% OFF
+            </span>
+          )}
+          {isOfferActive && freeDelivery && !isAllOutOfStock && !isCurrentColorOutOfStock && (
+            <span className="bg-emerald-900/90 text-emerald-100 text-[9px] sm:text-[10px] tracking-[0.1em] uppercase px-2 py-0.5 font-semibold shadow-xs border border-emerald-400/30 backdrop-blur-xs">
+              Free Delivery
             </span>
           )}
         </div>

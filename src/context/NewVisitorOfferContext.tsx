@@ -57,6 +57,10 @@ export interface NewVisitorOfferContextType {
   remainingSeconds: number;
   /** The discount percentage from DB/config */
   discountPercent: number;
+  /** Whether complimentary free delivery is included with this offer */
+  freeDelivery: boolean;
+  /** Whether free delivery from this offer currently applies for a given selling subtotal */
+  isFreeDeliveryEligible: (sellingSubtotal: number) => boolean;
   /** Active offer mode: 'EVERY_VISIT' or 'FIRST_VISIT_ONLY' */
   offerMode: WelcomeOfferSettingsData['offerMode'];
   /** Active offer system: 'FLOATING_POPUP' or 'DIRECT_DISCOUNT' */
@@ -501,7 +505,8 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
     (itemsOrSubtotal: DiscountCalculableItem[] | number): number => {
       const isDirectMode = settings.offerType === 'DIRECT_DISCOUNT';
       if (!isOfferActive || (!isDirectMode && remainingSeconds <= 0)) return 0;
-      const pct = settings.discountPercent || 10;
+      const pct = Math.max(0, Number(settings.discountPercent ?? 0));
+      if (pct <= 0) return 0;
 
       if (Array.isArray(itemsOrSubtotal)) {
         let cartSubtotal = 0;
@@ -533,7 +538,7 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
           return 0;
         }
 
-        return settings.maxDiscountAmount
+        return settings.maxDiscountAmount && settings.maxDiscountAmount > 0
           ? Math.min(totalDiscount, settings.maxDiscountAmount)
           : totalDiscount;
       }
@@ -542,17 +547,21 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
       const subtotal = Number(itemsOrSubtotal) || 0;
       if (settings.minOrderAmount && subtotal < settings.minOrderAmount) return 0;
       const raw = Math.round((subtotal * pct) / 100);
-      return settings.maxDiscountAmount ? Math.min(raw, settings.maxDiscountAmount) : raw;
+      return settings.maxDiscountAmount && settings.maxDiscountAmount > 0
+        ? Math.min(raw, settings.maxDiscountAmount)
+        : raw;
     },
-    [isOfferActive, remainingSeconds, settings.discountPercent, settings.minOrderAmount, settings.maxDiscountAmount]
+    [isOfferActive, remainingSeconds, settings.offerType, settings.discountPercent, settings.minOrderAmount, settings.maxDiscountAmount]
   );
 
   // ── 6b. Calculate Discount from Compare Price ────────────────────
   const calculateCompareDiscount = useCallback(
     (items: DiscountCalculableItem[]): { compareSubtotal: number; discountAmount: number; payableSubtotal: number } => {
-      const sellingSubtotal = (items || []).reduce(
-        (sum, item) => sum + (Number(item.product.price) || 0) * (Number(item.quantity) || 1),
-        0
+      const sellingSubtotal = Math.round(
+        (items || []).reduce(
+          (sum, item) => sum + (Number(item.product.price) || 0) * (Number(item.quantity) || 1),
+          0
+        )
       );
 
       const isDirectMode = settings.offerType === 'DIRECT_DISCOUNT';
@@ -564,7 +573,15 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         };
       }
 
-      const pct = settings.discountPercent || 10;
+      if (settings.minOrderAmount && sellingSubtotal < settings.minOrderAmount) {
+        return {
+          compareSubtotal: sellingSubtotal,
+          discountAmount: 0,
+          payableSubtotal: sellingSubtotal,
+        };
+      }
+
+      const pct = Math.max(0, Number(settings.discountPercent ?? 0));
       let compareSubtotal = 0;
       let totalDiscount = 0;
 
@@ -574,28 +591,29 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         const qty = Number(item.quantity) || 1;
         compareSubtotal += cp * qty;
 
-        const targetPrice = Math.round(cp * (1 - pct / 100));
-        const effectiveTargetPrice = Math.min(price, targetPrice);
+        if (pct > 0) {
+          const targetPrice = Math.round(cp * (1 - pct / 100));
+          const effectiveTargetPrice = Math.min(price, targetPrice);
 
-        if (cp > effectiveTargetPrice) {
-          totalDiscount += (cp - effectiveTargetPrice) * qty;
+          if (cp > effectiveTargetPrice) {
+            totalDiscount += (cp - effectiveTargetPrice) * qty;
+          }
+        } else if (cp > price) {
+          totalDiscount += (cp - price) * qty;
         }
       }
 
       compareSubtotal = Math.round(compareSubtotal);
       totalDiscount = Math.round(totalDiscount);
+      const storeDiscount = Math.max(0, compareSubtotal - sellingSubtotal);
 
-      if (settings.minOrderAmount && sellingSubtotal < settings.minOrderAmount) {
-        return {
-          compareSubtotal: sellingSubtotal,
-          discountAmount: 0,
-          payableSubtotal: sellingSubtotal,
-        };
+      let finalDiscount = totalDiscount;
+      if (pct > 0 && settings.maxDiscountAmount && settings.maxDiscountAmount > 0) {
+        // Never cap below existing store-level product discounts
+        finalDiscount = Math.max(storeDiscount, Math.min(totalDiscount, settings.maxDiscountAmount));
+      } else if (pct <= 0) {
+        finalDiscount = storeDiscount;
       }
-
-      const finalDiscount = settings.maxDiscountAmount
-        ? Math.min(totalDiscount, settings.maxDiscountAmount)
-        : totalDiscount;
 
       const payableSubtotal = Math.max(0, Math.round(compareSubtotal - finalDiscount));
 
@@ -605,7 +623,19 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         payableSubtotal,
       };
     },
-    [isOfferActive, remainingSeconds, settings.discountPercent, settings.minOrderAmount, settings.maxDiscountAmount]
+    [isOfferActive, remainingSeconds, settings.offerType, settings.discountPercent, settings.minOrderAmount, settings.maxDiscountAmount]
+  );
+
+  // ── 6c. Check Free Delivery Eligibility ──────────────────────────
+  const isFreeDeliveryEligible = useCallback(
+    (sellingSubtotal: number): boolean => {
+      const isDirectMode = settings.offerType === 'DIRECT_DISCOUNT';
+      if (!isOfferActive || (!isDirectMode && remainingSeconds <= 0)) return false;
+      if (!settings.freeDelivery) return false;
+      if (settings.minOrderAmount && sellingSubtotal < settings.minOrderAmount) return false;
+      return true;
+    },
+    [isOfferActive, remainingSeconds, settings.offerType, settings.freeDelivery, settings.minOrderAmount]
   );
 
   // ── 7. Mark Offer as Used (After successful checkout) ────────────
@@ -646,7 +676,9 @@ export function NewVisitorOfferProvider({ children }: { children: React.ReactNod
         isModalOpen: isHydrated ? isModalOpen : false,
         isOfferActive: isHydrated ? isOfferActive : false,
         remainingSeconds: isHydrated ? remainingSeconds : 0,
-        discountPercent: settings.discountPercent,
+        discountPercent: Math.max(0, Number(settings.discountPercent ?? 0)),
+        freeDelivery: Boolean(settings.freeDelivery),
+        isFreeDeliveryEligible,
         offerMode: settings.offerMode,
         offerType: settings.offerType,
         discountReason: settings.discountReason || 'Special Storewide Offer',

@@ -2,10 +2,10 @@
 
 import React, { useState, useRef } from 'react';
 import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
-import { Clock, Tag, X } from 'lucide-react';
+import { Clock, Tag, X, Truck } from 'lucide-react';
 
 export default function OfferCountdownBadge() {
-  const { isOfferActive, remainingSeconds, discountPercent, settings, isPreviewMode } = useNewVisitorOffer();
+  const { isOfferActive, remainingSeconds, discountPercent, freeDelivery, settings, isPreviewMode } = useNewVisitorOffer();
   const [isDismissed, setIsDismissed] = useState(false);
 
   // Drag coordinates and active state
@@ -154,24 +154,39 @@ export default function OfferCountdownBadge() {
               : '0 4px 20px rgba(0,0,0,0.25)',
         }}
       >
-        {/* Offer Tag icon */}
+        {/* Offer Tag / Delivery icon */}
         <div className="w-6 h-6 rounded-full gold-gradient-bg flex items-center justify-center shrink-0 pointer-events-none">
-          <Tag className="w-3 h-3 text-ink" />
+          {discountPercent <= 0 && freeDelivery ? (
+            <Truck className="w-3 h-3 text-ink" />
+          ) : (
+            <Tag className="w-3 h-3 text-ink" />
+          )}
         </div>
 
         {/* Text */}
         <div className="flex flex-col leading-none pointer-events-none">
-          <span className="text-[10px] uppercase tracking-wider text-gold/60 font-sans font-medium flex items-center gap-1">
-            <span>
-              {discountPercent}% off · {settings.timerLabel || 'New Visitor Offer'}
-            </span>
+          <span className="text-[10px] uppercase tracking-wider text-gold/75 font-sans font-medium flex items-center gap-1 whitespace-nowrap">
+            {discountPercent > 0 && freeDelivery ? (
+              <span className="inline-flex items-center gap-1">
+                <span>{discountPercent}% off</span>
+                <span className="text-emerald-300 font-semibold">+ Free Delivery</span>
+              </span>
+            ) : discountPercent > 0 ? (
+              <span>
+                {discountPercent}% off · {settings.timerLabel || 'New Visitor Offer'}
+              </span>
+            ) : (
+              <span className="text-emerald-300 font-semibold">
+                Free Delivery · {settings.timerLabel || 'New Visitor Offer'}
+              </span>
+            )}
             {isPreviewMode && (
               <span className="text-[8px] bg-gold/20 text-gold-light px-1 py-0.2 rounded-xs border border-gold/30">
                 PREVIEW
               </span>
             )}
           </span>
-          <div className="flex items-center gap-1 mt-0.5">
+          <div className="flex items-center gap-1.5 mt-0.5">
             <Clock className="w-3 h-3 text-gold-light" />
             <span
               className={`text-sm font-mono font-bold tracking-wide ${
@@ -180,6 +195,11 @@ export default function OfferCountdownBadge() {
             >
               {timeStr}
             </span>
+            {discountPercent > 0 && freeDelivery && settings.timerLabel && (
+              <span className="text-[9px] uppercase tracking-wider text-gold/50 font-sans truncate max-w-[110px]">
+                · {settings.timerLabel}
+              </span>
+            )}
           </div>
         </div>
 

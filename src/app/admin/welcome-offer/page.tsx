@@ -25,6 +25,7 @@ import {
   Zap,
   Sparkles,
   Layers,
+  Truck,
 } from 'lucide-react';
 import {
   getWelcomeOfferSettings,
@@ -48,6 +49,7 @@ export default function AdminWelcomeOfferPage() {
   const [offerType, setOfferType] = useState<WelcomeOfferSettingsData['offerType']>('FLOATING_POPUP');
   const [discountReason, setDiscountReason] = useState<string>('Special Storewide Offer');
   const [discountPercent, setDiscountPercent] = useState<number>(10);
+  const [freeDelivery, setFreeDelivery] = useState<boolean>(false);
   const [delaySeconds, setDelaySeconds] = useState<number>(5);
   const [durationMinutes, setDurationMinutes] = useState<number>(30);
   const [maxDiscountAmount, setMaxDiscountAmount] = useState<number | null>(500);
@@ -93,7 +95,8 @@ export default function AdminWelcomeOfferPage() {
         setOfferMode(data.offerMode || 'EVERY_VISIT');
         setOfferType(data.offerType || 'FLOATING_POPUP');
         setDiscountReason(data.discountReason || DEFAULT_WELCOME_OFFER_SETTINGS.discountReason);
-        setDiscountPercent(data.discountPercent);
+        setDiscountPercent(data.discountPercent ?? DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent);
+        setFreeDelivery(Boolean(data.freeDelivery));
         setDelaySeconds(data.delaySeconds);
         setDurationMinutes(data.durationMinutes);
         setMaxDiscountAmount(data.maxDiscountAmount);
@@ -120,6 +123,7 @@ export default function AdminWelcomeOfferPage() {
     setOfferType(DEFAULT_WELCOME_OFFER_SETTINGS.offerType);
     setDiscountReason(DEFAULT_WELCOME_OFFER_SETTINGS.discountReason);
     setDiscountPercent(DEFAULT_WELCOME_OFFER_SETTINGS.discountPercent);
+    setFreeDelivery(DEFAULT_WELCOME_OFFER_SETTINGS.freeDelivery);
     setDelaySeconds(DEFAULT_WELCOME_OFFER_SETTINGS.delaySeconds);
     setDurationMinutes(DEFAULT_WELCOME_OFFER_SETTINGS.durationMinutes);
     setMaxDiscountAmount(DEFAULT_WELCOME_OFFER_SETTINGS.maxDiscountAmount);
@@ -137,8 +141,13 @@ export default function AdminWelcomeOfferPage() {
     setErrorMessage(null);
     setSuccessMessage(null);
 
-    if (discountPercent <= 0 || discountPercent > 100) {
-      setErrorMessage('Discount percentage must be between 1% and 100%.');
+    if (!freeDelivery && (discountPercent <= 0 || discountPercent > 100)) {
+      setErrorMessage('Discount percentage must be between 1% and 100% (or enable Free Delivery).');
+      return;
+    }
+
+    if (freeDelivery && (discountPercent < 0 || discountPercent > 100)) {
+      setErrorMessage('Discount percentage must be between 0% and 100%.');
       return;
     }
 
@@ -170,6 +179,7 @@ export default function AdminWelcomeOfferPage() {
         offerType,
         discountReason: discountReason.trim() || 'Special Storewide Offer',
         discountPercent: Number(discountPercent),
+        freeDelivery: Boolean(freeDelivery),
         delaySeconds: Number(delaySeconds),
         durationMinutes: Number(durationMinutes),
         maxDiscountAmount: maxDiscountAmount !== null && maxDiscountAmount !== undefined ? Number(maxDiscountAmount) : null,
@@ -262,6 +272,12 @@ export default function AdminWelcomeOfferPage() {
             }`}>
               {offerMode === 'EVERY_VISIT' ? 'Audience: Every Visit' : 'Audience: First Visit Only'}
             </span>
+            {freeDelivery && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/40">
+                <Truck className="w-3 h-3" />
+                {discountPercent > 0 ? `${discountPercent}% Off + Free Delivery` : 'Reward: Free Delivery Only'}
+              </span>
+            )}
           </div>
           <p className="text-xs text-zinc-400 mt-1 max-w-2xl">
             Configure automated visitor discount popups, continuous delay trigger, audience frequency, live modal copy, and simulate tests on the live store without polluting visitor history.
@@ -435,6 +451,124 @@ export default function AdminWelcomeOfferPage() {
                 </div>
               </div>
 
+              {/* Reward Perks: Discount Only vs Discount + Free Delivery */}
+              <div className="p-4 rounded-xs bg-[#191919] border border-white/5 space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-gold" />
+                    <span className="text-xs font-semibold text-paper uppercase tracking-wider">
+                      Offer Reward Benefits (Free Delivery)
+                    </span>
+                  </div>
+                  <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                    freeDelivery
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-white/5 text-paper/60 border-white/10'
+                  }`}>
+                    {freeDelivery
+                      ? (discountPercent > 0 ? `${discountPercent}% Off + Free Delivery` : 'Free Delivery Only')
+                      : `${discountPercent}% Discount Only`}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Perk Option 1: Discount Only */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFreeDelivery(false);
+                      if (discountPercent <= 0) setDiscountPercent(10);
+                    }}
+                    className={`text-left rounded-xs p-3.5 border transition-all relative ${
+                      !freeDelivery
+                        ? 'bg-amber-950/20 border-gold/70 shadow-sm shadow-gold/15'
+                        : 'bg-[#141414] border-white/10 hover:border-white/20 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                          !freeDelivery
+                            ? 'border-gold bg-gold'
+                            : 'border-white/30 bg-transparent'
+                        }`}>
+                          {!freeDelivery && (
+                            <div className="w-1.5 h-1.5 rounded-full bg-black" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-paper">
+                          Percentage Discount Only
+                        </span>
+                      </div>
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-paper/60 px-1.5 py-0.2 rounded bg-white/5 border border-white/10 shrink-0">
+                        Standard Shipping
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-paper/70 mt-2 pl-6 leading-relaxed">
+                      Offers your configured X% discount only. Regular shipping rates apply (৳80 Dhaka / ৳130 Outside, free over ৳2,000).
+                    </p>
+                  </button>
+
+                  {/* Perk Option 2: Include Free Delivery */}
+                  <button
+                    type="button"
+                    onClick={() => setFreeDelivery(true)}
+                    className={`text-left rounded-xs p-3.5 border transition-all relative ${
+                      freeDelivery
+                        ? 'bg-emerald-950/30 border-emerald-500/70 shadow-sm shadow-emerald-950/30'
+                        : 'bg-[#141414] border-white/10 hover:border-white/20 opacity-75'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                          freeDelivery
+                            ? 'border-emerald-400 bg-emerald-500'
+                            : 'border-white/30 bg-transparent'
+                        }`}>
+                          {freeDelivery && (
+                            <div className="w-1.5 h-1.5 rounded-full bg-black" />
+                          )}
+                        </div>
+                        <span className="text-xs font-bold text-paper">
+                          Include Free Delivery
+                        </span>
+                      </div>
+                      <span className="text-[9px] uppercase tracking-wider font-semibold text-emerald-300 px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/40 shrink-0">
+                        ৳0 Nationwide
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-paper/70 mt-2 pl-6 leading-relaxed">
+                      Gives complimentary Free Delivery alongside your X% discount (or set Discount % to 0 for Free Delivery only). Works in both Floating Popup & Direct Automatic modes.
+                    </p>
+                  </button>
+                </div>
+
+                {/* Live Active Reward Strip */}
+                <div className={`px-3 py-2 rounded-xs border text-[11px] flex items-center justify-between gap-2 ${
+                  freeDelivery
+                    ? 'bg-emerald-950/20 border-emerald-500/30 text-emerald-200'
+                    : 'bg-[#141414] border-white/10 text-paper/70'
+                }`}>
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className={`w-3.5 h-3.5 shrink-0 ${freeDelivery ? 'text-emerald-400' : 'text-gold'}`} />
+                    <span>
+                      Active Customer Reward:{' '}
+                      <strong className="text-paper">
+                        {discountPercent > 0 && freeDelivery
+                          ? `${discountPercent}% Off + Free Delivery`
+                          : freeDelivery
+                            ? 'Free Delivery Only (৳0 Shipping)'
+                            : `${discountPercent}% Off`}
+                      </strong>
+                    </span>
+                  </span>
+                  <span className="text-[10px] font-mono opacity-80 shrink-0">
+                    {offerType === 'DIRECT_DISCOUNT' ? 'Direct Auto' : 'Floating Popup'}
+                  </span>
+                </div>
+              </div>
+
               {/* Discount Reason & Cart Display Label */}
               <div className={`p-4 rounded-xs border transition-all ${
                 offerType === 'DIRECT_DISCOUNT'
@@ -571,16 +705,23 @@ export default function AdminWelcomeOfferPage() {
                     <input
                       type="number"
                       step="1"
-                      min="1"
+                      min={freeDelivery ? 0 : 1}
                       max="100"
                       value={discountPercent}
-                      onChange={(e) => setDiscountPercent(Math.round(Number(e.target.value)))}
+                      onChange={(e) => {
+                        const val = Math.round(Number(e.target.value));
+                        setDiscountPercent(Number.isNaN(val) ? 0 : Math.max(0, Math.min(100, val)));
+                      }}
                       className="w-full bg-[#1C1C1C] border border-white/15 rounded-xs px-3.5 py-2.5 text-sm text-paper focus:outline-none focus:border-gold transition-colors pr-8 font-mono"
                       required
                     />
                     <Percent className="w-3.5 h-3.5 text-paper/40 absolute right-3 top-3 pointer-events-none" />
                   </div>
-                  <p className="text-[11px] text-paper/50 mt-1">Default: 10% off</p>
+                  <p className="text-[11px] text-paper/50 mt-1">
+                    {freeDelivery
+                      ? 'Set 1–100% to combine with Free Delivery, or 0% for Free Delivery only'
+                      : 'Default: 10% off'}
+                  </p>
                 </div>
 
                 {/* Delay Trigger (Seconds) */}
@@ -684,7 +825,9 @@ export default function AdminWelcomeOfferPage() {
                     </span>
                   </div>
                   <p className="text-[11px] text-paper/50 mt-1">
-                    Minimum cart subtotal required to apply the discount (0 = applies to any order)
+                    {freeDelivery
+                      ? 'Minimum cart subtotal required for both discount & free delivery (0 = applies to any order)'
+                      : 'Minimum cart subtotal required to apply the discount (0 = applies to any order)'}
                   </p>
                 </div>
               </div>
@@ -859,7 +1002,15 @@ export default function AdminWelcomeOfferPage() {
             <ul className="text-xs text-paper/60 space-y-1.5 list-disc list-inside">
               <li>Honors the configured mode: <strong>{offerMode === 'EVERY_VISIT' ? 'Every Visit (Recurring for all)' : 'First Visit Only'}</strong>.</li>
               <li>Runs the continuous {delaySeconds}-second countdown naturally.</li>
-              <li>Calculates and applies the {discountPercent}% discount live in Cart and Checkout.</li>
+              <li>
+                Calculates and applies{' '}
+                {discountPercent > 0 && freeDelivery
+                  ? `the ${discountPercent}% discount + Free Delivery`
+                  : freeDelivery
+                    ? 'Free Delivery (৳0 shipping)'
+                    : `the ${discountPercent}% discount`}{' '}
+                live in Cart and Checkout.
+              </li>
               <li><strong>Zero permanent pollution</strong>: isolated in session storage without affecting analytics or saved visitor history.</li>
             </ul>
 
@@ -925,7 +1076,16 @@ export default function AdminWelcomeOfferPage() {
             </div>
 
             {/* PREVIEW VIEW 1: PRODUCT CART DRAWER PREVIEW */}
-            {(previewTab === 'CART' || (previewTab === 'AUTO' && offerType === 'DIRECT_DISCOUNT')) ? (
+            {(previewTab === 'CART' || (previewTab === 'AUTO' && offerType === 'DIRECT_DISCOUNT')) ? (() => {
+              const sampleItemPrice = 1500;
+              const rawSampleDiscount = discountPercent > 0 ? Math.round(sampleItemPrice * (discountPercent / 100)) : 0;
+              const sampleDiscount = maxDiscountAmount && maxDiscountAmount > 0
+                ? Math.min(rawSampleDiscount, maxDiscountAmount)
+                : rawSampleDiscount;
+              const samplePayable = Math.max(0, sampleItemPrice - sampleDiscount);
+              const previewOfferLabel = (discountReason || 'Special Storewide Offer').trim();
+
+              return (
               <div className="space-y-4">
                 <div className="relative w-full max-w-sm mx-auto overflow-hidden rounded-xl shadow-2xl bg-[#1C1C1C] border border-gold/30">
                   {/* Cart Header */}
@@ -937,9 +1097,25 @@ export default function AdminWelcomeOfferPage() {
                       </span>
                     </div>
                     <span className="text-[9px] font-mono uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                      {offerType === 'DIRECT_DISCOUNT' ? 'No Pop-up · Automatic' : 'Popup Discount Active'}
+                      {offerType === 'DIRECT_DISCOUNT' ? 'No Pop-up · Automatic' : 'Popup Offer Active'}
                     </span>
                   </div>
+
+                  {/* Free Shipping Progress Strip inside Cart Preview */}
+                  {freeDelivery && (
+                    <div className="px-4 py-2 bg-emerald-950/35 border-b border-emerald-500/25 space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
+                          <Truck className="w-3 h-3 shrink-0" />
+                          <span>Free Delivery Unlocked · {previewOfferLabel}</span>
+                        </span>
+                        <span className="font-mono text-emerald-300">100%</span>
+                      </div>
+                      <div className="w-full h-1 bg-white/10 rounded-full overflow-hidden">
+                        <div className="h-full w-full bg-emerald-400" />
+                      </div>
+                    </div>
+                  )}
 
                   {/* Sample Cart Item */}
                   <div className="p-4 border-b border-white/5 space-y-3">
@@ -952,52 +1128,86 @@ export default function AdminWelcomeOfferPage() {
                           Royal Filigree Churi Set
                         </h4>
                         <p className="text-[10px] text-paper/50">Colour: Antique Gold · Qty: 1</p>
-                        <div className="flex items-baseline gap-2 mt-1">
-                          <span className="text-xs font-bold text-paper">
-                            ৳{Math.round(2500 * (1 - discountPercent / 100)).toLocaleString('en-BD')}
+                        <div className="flex items-baseline gap-2 mt-1 flex-wrap">
+                          <span className="text-xs font-bold text-paper tabular-nums">
+                            ৳{samplePayable.toLocaleString('en-BD')}
                           </span>
-                          <span className="text-[10px] text-paper/40 line-through">
-                            ৳2,500
-                          </span>
-                          <span className="text-[9px] font-bold text-amber-400 bg-amber-950/40 px-1 py-0.2 rounded border border-amber-500/30">
-                            {discountPercent}% OFF
-                          </span>
+                          {discountPercent > 0 && sampleDiscount > 0 && (
+                            <>
+                              <span className="text-[10px] text-paper/40 line-through tabular-nums">
+                                ৳{sampleItemPrice.toLocaleString('en-BD')}
+                              </span>
+                              <span className="text-[9px] font-bold text-amber-400 bg-amber-950/40 px-1 py-0.2 rounded border border-amber-500/30">
+                                {discountPercent}% OFF
+                              </span>
+                            </>
+                          )}
+                          {freeDelivery && (
+                            <span className="text-[9px] font-bold text-emerald-300 bg-emerald-950/50 px-1 py-0.2 rounded border border-emerald-500/30">
+                              FREE DELIVERY
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* Cart Drawer Footer & Discount Reason Row */}
+                  {/* Cart Drawer Footer & Discount / Free Delivery Rows */}
                   <div className="p-4 bg-[#141414] space-y-2.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-paper/60 font-medium">Estimated Subtotal</span>
-                      <span className="font-semibold tabular-nums text-paper/50 line-through">
-                        ৳2,500
+                      <span className={`font-semibold tabular-nums ${discountPercent > 0 && sampleDiscount > 0 ? 'text-paper/50 line-through' : 'text-paper'}`}>
+                        ৳{sampleItemPrice.toLocaleString('en-BD')}
                       </span>
                     </div>
 
                     {/* Highlighted Discount Reason Row */}
-                    <div className="p-2.5 rounded-xs bg-amber-950/25 border border-amber-500/40 space-y-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold">
-                          <Gift className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span>{(discountReason || 'Special Storewide Offer').trim()} {discountPercent}% Off</span>
-                        </span>
-                        <span className="font-bold text-xs text-emerald-400 tabular-nums">
-                          -৳{Math.round(2500 * (discountPercent / 100)).toLocaleString('en-BD')}
-                        </span>
+                    {discountPercent > 0 && sampleDiscount > 0 && (
+                      <div className="p-2.5 rounded-xs bg-amber-950/25 border border-amber-500/40 space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-amber-300 font-semibold min-w-0">
+                            <Gift className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span className="truncate">{previewOfferLabel} {discountPercent}% Off</span>
+                          </span>
+                          <span className="font-bold text-xs text-emerald-400 tabular-nums shrink-0">
+                            -৳{sampleDiscount.toLocaleString('en-BD')}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-amber-300/70 pl-5">
+                          {offerType === 'DIRECT_DISCOUNT'
+                            ? 'Applied automatically on all products'
+                            : 'Unlocked via visitor welcome offer'}
+                        </p>
                       </div>
-                      <p className="text-[10px] text-amber-300/70 pl-5">
-                        {offerType === 'DIRECT_DISCOUNT'
-                          ? 'Applied automatically on all products'
-                          : 'Unlocked via visitor welcome offer'}
-                      </p>
-                    </div>
+                    )}
+
+                    {/* Highlighted Free Delivery Row */}
+                    {freeDelivery && (
+                      <div className="p-2.5 rounded-xs bg-emerald-950/25 border border-emerald-500/40 space-y-1">
+                        <div className="flex items-center justify-between text-xs gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold min-w-0">
+                            <Truck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            <span className="truncate">{previewOfferLabel} · Free Delivery</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 shrink-0">
+                            <span className="text-[10px] text-paper/40 line-through tabular-nums">৳80</span>
+                            <span className="font-bold text-[10px] text-emerald-300 uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30">
+                              FREE
+                            </span>
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-emerald-300/75 pl-5">
+                          {offerType === 'DIRECT_DISCOUNT'
+                            ? 'Complimentary nationwide shipping applied automatically'
+                            : 'Complimentary nationwide shipping unlocked with offer'}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between text-xs pt-1">
                       <span className="text-paper font-semibold">You Pay</span>
                       <span className="font-bold text-base text-gold tabular-nums">
-                        ৳{Math.round(2500 - 2500 * (discountPercent / 100)).toLocaleString('en-BD')}
+                        ৳{samplePayable.toLocaleString('en-BD')}
                       </span>
                     </div>
 
@@ -1013,10 +1223,11 @@ export default function AdminWelcomeOfferPage() {
                 </div>
 
                 <p className="text-[11px] text-paper/50 text-center">
-                  Live preview of how the discount reason appears in the product cart drawer.
+                  Live preview of how your offer{freeDelivery ? ' & Free Delivery' : ''} appears in the Cart Drawer & Checkout.
                 </p>
               </div>
-            ) : (
+              );
+            })() : (
               /* PREVIEW VIEW 2: POPUP CARD PREVIEW MOCKUP */
               <div className="space-y-4">
                 <div className="relative w-full max-w-sm mx-auto overflow-hidden rounded-2xl shadow-2xl bg-ink border border-gold/30">
@@ -1054,17 +1265,41 @@ export default function AdminWelcomeOfferPage() {
                         {welcomeSubtext || 'Enjoy an exclusive discount on your first order.'}
                       </p>
 
-                      {/* Discount percentage */}
+                      {/* Reward display */}
                       <div className="py-1">
-                        <div className="inline-flex items-baseline gap-1">
-                          <span className="text-4xl font-extrabold gold-gradient-text tabular-nums tracking-tight">
-                            {discountPercent}%
-                          </span>
-                          <span className="text-sm text-gold/80 font-sans font-medium uppercase tracking-wider">
-                            off
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-gold/50 mt-0.5 font-sans flex items-center justify-center gap-1">
+                        {discountPercent > 0 ? (
+                          <>
+                            <div className="inline-flex items-baseline gap-1">
+                              <span className="text-4xl font-extrabold gold-gradient-text tabular-nums tracking-tight">
+                                {discountPercent}%
+                              </span>
+                              <span className="text-sm text-gold/80 font-sans font-medium uppercase tracking-wider">
+                                off
+                              </span>
+                            </div>
+                            {freeDelivery && (
+                              <div className="mt-2 flex items-center justify-center">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-sans font-semibold uppercase tracking-wider">
+                                  <Truck className="w-3 h-3 text-emerald-300 shrink-0" />
+                                  <span>+ Free Delivery Included</span>
+                                </span>
+                              </div>
+                            )}
+                          </>
+                        ) : freeDelivery ? (
+                          <div className="space-y-1">
+                            <div className="inline-flex items-center justify-center gap-1.5">
+                              <Truck className="w-5 h-5 text-gold shrink-0" />
+                              <span className="text-2xl font-extrabold gold-gradient-text uppercase tracking-tight">
+                                Free Delivery
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-emerald-300/90 font-sans font-medium uppercase tracking-wider">
+                              Complimentary Nationwide Delivery
+                            </p>
+                          </div>
+                        ) : null}
+                        <p className="text-[10px] text-gold/50 mt-1.5 font-sans flex items-center justify-center gap-1">
                           <Clock className="w-3 h-3" />
                           Valid for {durationMinutes} minutes after you close this popup
                         </p>
@@ -1092,17 +1327,36 @@ export default function AdminWelcomeOfferPage() {
                   <div className="flex items-center justify-center py-2">
                     <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-ink shadow-xl border border-gold/30">
                       <div className="w-5 h-5 rounded-full gold-gradient-bg flex items-center justify-center shrink-0">
-                        <Tag className="w-2.5 h-2.5 text-ink" />
+                        {discountPercent <= 0 && freeDelivery ? (
+                          <Truck className="w-2.5 h-2.5 text-ink" />
+                        ) : (
+                          <Tag className="w-2.5 h-2.5 text-ink" />
+                        )}
                       </div>
                       <div className="flex flex-col leading-none text-left">
-                        <span className="text-[9px] uppercase tracking-wider text-gold/60 font-sans font-medium">
-                          {discountPercent}% off · {timerLabel || 'New Visitor Offer'}
+                        <span className="text-[9px] uppercase tracking-wider text-gold/75 font-sans font-medium">
+                          {discountPercent > 0 && freeDelivery ? (
+                            <span>
+                              {discountPercent}% off <span className="text-emerald-300 font-semibold">+ Free Delivery</span>
+                            </span>
+                          ) : discountPercent > 0 ? (
+                            <span>{discountPercent}% off · {timerLabel || 'New Visitor Offer'}</span>
+                          ) : (
+                            <span className="text-emerald-300 font-semibold">
+                              Free Delivery · {timerLabel || 'New Visitor Offer'}
+                            </span>
+                          )}
                         </span>
                         <div className="flex items-center gap-1 mt-0.5">
                           <Clock className="w-2.5 h-2.5 text-gold-light" />
                           <span className="text-xs font-mono font-bold tracking-wide text-gold-light">
                             {String(durationMinutes).padStart(2, '0')}:00
                           </span>
+                          {discountPercent > 0 && freeDelivery && timerLabel && (
+                            <span className="text-[8px] uppercase tracking-wider text-gold/50 font-sans truncate max-w-[100px]">
+                              · {timerLabel}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1123,6 +1377,22 @@ export default function AdminWelcomeOfferPage() {
                 <span className="text-paper/50">Delivery System:</span>
                 <span className={`font-semibold ${offerType === 'DIRECT_DISCOUNT' ? 'text-amber-400' : 'text-indigo-400'}`}>
                   {offerType === 'DIRECT_DISCOUNT' ? 'Direct Discount (No Popup)' : 'Floating Popup Window'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-paper/50">Offer Reward:</span>
+                <span className="font-semibold text-gold-light">
+                  {discountPercent > 0 && freeDelivery
+                    ? `${discountPercent}% Off + Free Delivery`
+                    : freeDelivery
+                      ? 'Free Delivery Only'
+                      : `${discountPercent}% Off`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-paper/50">Free Delivery Perk:</span>
+                <span className={`font-semibold ${freeDelivery ? 'text-emerald-400' : 'text-paper/50'}`}>
+                  {freeDelivery ? 'Enabled (৳0 Nationwide)' : 'Off (Standard Rates)'}
                 </span>
               </div>
               <div className="flex items-center justify-between">

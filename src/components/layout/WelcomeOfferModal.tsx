@@ -2,10 +2,10 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
-import { Tag, Gift, Clock, X, Eye } from 'lucide-react';
+import { Tag, Gift, Clock, X, Eye, Truck } from 'lucide-react';
 
 export default function WelcomeOfferModal() {
-  const { isModalOpen, dismissModal, discountPercent, settings, isPreviewMode } = useNewVisitorOffer();
+  const { isModalOpen, dismissModal, discountPercent, freeDelivery, settings, isPreviewMode } = useNewVisitorOffer();
   const [isAnimatingIn, setIsAnimatingIn] = useState(false);
   const [isAnimatingOut, setIsAnimatingOut] = useState(false);
 
@@ -141,17 +141,41 @@ export default function WelcomeOfferModal() {
                 'As a special welcome, enjoy an exclusive discount on your first order. Start exploring our curated collection now!'}
             </p>
 
-            {/* Big discount display */}
+            {/* Big reward display */}
             <div className="mb-5">
-              <div className="inline-flex items-baseline gap-1">
-                <span className="text-5xl sm:text-6xl font-serif font-bold gold-gradient-text">
-                  {discountPercent}%
-                </span>
-                <span className="text-lg text-gold/80 font-sans font-medium uppercase tracking-wider">
-                  off
-                </span>
-              </div>
-              <p className="text-xs text-gold/50 mt-1 font-sans flex items-center justify-center gap-1">
+              {discountPercent > 0 ? (
+                <>
+                  <div className="inline-flex items-baseline gap-1">
+                    <span className="text-5xl sm:text-6xl font-serif font-bold gold-gradient-text">
+                      {discountPercent}%
+                    </span>
+                    <span className="text-lg text-gold/80 font-sans font-medium uppercase tracking-wider">
+                      off
+                    </span>
+                  </div>
+                  {freeDelivery && (
+                    <div className="mt-2.5 flex items-center justify-center">
+                      <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-sans font-semibold uppercase tracking-wider shadow-xs">
+                        <Truck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                        <span>+ Free Delivery Included</span>
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : freeDelivery ? (
+                <div className="space-y-1.5 py-1">
+                  <div className="inline-flex items-center justify-center gap-2">
+                    <Truck className="w-7 h-7 text-gold shrink-0" />
+                    <span className="text-3xl sm:text-4xl font-serif font-bold gold-gradient-text tracking-tight uppercase">
+                      Free Delivery
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-300/90 font-sans font-medium tracking-wide uppercase">
+                    Complimentary Nationwide Delivery
+                  </p>
+                </div>
+              ) : null}
+              <p className="text-xs text-gold/50 mt-2 font-sans flex items-center justify-center gap-1">
                 <Clock className="w-3 h-3" />
                 Valid for {settings.durationMinutes || 30} minutes after unlocking this offer
               </p>

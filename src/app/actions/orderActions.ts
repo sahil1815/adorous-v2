@@ -106,23 +106,35 @@ export async function createOrder(orderData: any) {
             validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;
             validatedDiscountAmount = storeDiscountAmount;
           } else {
-            const pct = settings.discountPercent || 10;
-            let computedDiscount = 0;
-            for (const item of authoritativeItems) {
-              const targetPrice = Math.round(item.comparePrice * (1 - pct / 100));
-              const effectiveTargetPrice = Math.min(item.sell, targetPrice);
-              if (item.comparePrice > effectiveTargetPrice) {
-                computedDiscount += (item.comparePrice - effectiveTargetPrice) * item.qty;
+            const pct = Math.max(0, Number(settings.discountPercent ?? 0));
+            if (pct > 0) {
+              let computedDiscount = 0;
+              for (const item of authoritativeItems) {
+                const targetPrice = Math.round(item.comparePrice * (1 - pct / 100));
+                const effectiveTargetPrice = Math.min(item.sell, targetPrice);
+                if (item.comparePrice > effectiveTargetPrice) {
+                  computedDiscount += (item.comparePrice - effectiveTargetPrice) * item.qty;
+                }
               }
+              computedDiscount = Math.round(computedDiscount);
+              const maxDisc =
+                settings.maxDiscountAmount !== null &&
+                settings.maxDiscountAmount !== undefined &&
+                settings.maxDiscountAmount > 0
+                  ? settings.maxDiscountAmount
+                  : null;
+              validatedDiscountAmount =
+                maxDisc !== null
+                  ? Math.max(storeDiscountAmount, Math.min(computedDiscount, maxDisc))
+                  : computedDiscount;
+            } else {
+              // Free-delivery-only offer (0% discount): preserve any existing product store discount
+              validatedDiscountAmount = storeDiscountAmount;
             }
-            computedDiscount = Math.round(computedDiscount);
-            const maxDisc =
-              settings.maxDiscountAmount !== null &&
-              settings.maxDiscountAmount !== undefined &&
-              settings.maxDiscountAmount > 0
-                ? settings.maxDiscountAmount
-                : null;
-            validatedDiscountAmount = maxDisc !== null ? Math.min(computedDiscount, maxDisc) : computedDiscount;
+
+            if (settings.freeDelivery) {
+              validatedShippingFee = 0;
+            }
           }
         } else {
           validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;

@@ -54,7 +54,7 @@ export default function CheckoutPage() {
   const { items, subtotal, clearCart, updateQuantity, removeItem, addItem, updateItemColor, updateItemNote, refreshCart, hasOutOfStockItems } = useCart();
   const { validateCoupon, recordCouponUsage } = useCoupons();
   const { customer } = useCustomerAuth();
-  const { isOfferActive, discountPercent, calculateDiscount, calculateCompareDiscount, markUsed, settings } = useNewVisitorOffer();
+  const { isOfferActive, discountPercent, freeDelivery, isFreeDeliveryEligible, calculateDiscount, calculateCompareDiscount, markUsed, settings } = useNewVisitorOffer();
 
   // Authoritative background refresh of prices and stock on checkout mount
   useEffect(() => {
@@ -283,14 +283,23 @@ export default function CheckoutPage() {
   const baseDistrictRate = getDistrictDeliveryFee(selectedDistrict);
   const isFreeDelivery = subtotal >= 2000;
   const baseShippingFee = isFreeDelivery ? 0 : baseDistrictRate;
-  const shippingFee = appliedCoupon?.freeShipping ? 0 : baseShippingFee;
 
-  // --- New Visitor Offer vs Coupon: better one wins (not stacked) ---
+  // --- New Visitor Offer vs Coupon: better total deal wins (not stacked) ---
   const couponDiscount = appliedCoupon ? appliedCoupon.discountAmount : 0;
   const { compareSubtotal, discountAmount: nvoDiscount, payableSubtotal: nvoPayable } = calculateCompareDiscount(items);
+  const nvoGivesFreeDelivery = isFreeDeliveryEligible(subtotal);
+  const nvoShippingFee = nvoGivesFreeDelivery ? 0 : baseShippingFee;
+  const couponShippingFee = appliedCoupon?.freeShipping ? 0 : baseShippingFee;
+
   const couponPayable = Math.max(0, subtotal - couponDiscount);
-  // NVO is applied when offer is active, gives savings from compare price, and customer pays <= coupon total
-  const useNvo = isOfferActive && nvoDiscount > 0 && nvoPayable <= couponPayable;
+  const nvoTotalCost = nvoPayable + nvoShippingFee;
+  const couponTotalCost = couponPayable + couponShippingFee;
+
+  // NVO applies when active, gives percentage discount or free delivery, and total customer cost <= coupon total
+  const nvoHasBenefit = nvoDiscount > 0 || nvoGivesFreeDelivery;
+  const useNvo = isOfferActive && nvoHasBenefit && nvoTotalCost <= couponTotalCost;
+  const nvoFreeDeliveryApplied = useNvo && nvoGivesFreeDelivery;
+  const shippingFee = useNvo ? nvoShippingFee : couponShippingFee;
 
   const isOnlineSelected = paymentMethod === 'bkash';
   const isOnlineEnabled = paymentSettings?.enabled ?? DEFAULT_PAYMENT_SETTINGS.enabled;
@@ -962,15 +971,17 @@ export default function CheckoutPage() {
                   // Calculate discounted unit price (after new visitor offer or regular store discount)
                   let discountedUnitPrice = Number(item.product.price) || 0;
                   if (useNvo) {
-                    const pct = settings.discountPercent || 10;
-                    const targetPrice = Math.round(baseUnitPrice * (1 - pct / 100));
-                    discountedUnitPrice = Math.round(Math.min(Number(item.product.price) || targetPrice, targetPrice));
+                    const pct = Math.max(0, Number(settings.discountPercent ?? 0));
+                    if (pct > 0) {
+                      const targetPrice = Math.round(baseUnitPrice * (1 - pct / 100));
+                      discountedUnitPrice = Math.round(Math.min(Number(item.product.price) || targetPrice, targetPrice));
+                    }
                   }
 
                   const discountedLineTotal = discountedUnitPrice * item.quantity;
                   const hasDiscount = baseLineTotal > discountedLineTotal;
                   const discountPct = hasDiscount
-                    ? (!useNvo && (item.product as any).discountEnabled !== false && (item.product as any).discount && (item.product as any).discountType === 'percent'
+                    ? ((!useNvo || discountPercent <= 0) && (item.product as any).discountEnabled !== false && (item.product as any).discount && (item.product as any).discountType === 'percent'
                         ? Math.round(Number((item.product as any).discount))
                         : Math.round(((baseLineTotal - discountedLineTotal) / baseLineTotal) * 100))
                     : 0;
@@ -1475,7 +1486,9 @@ export default function CheckoutPage() {
                       <div className="flex justify-between items-center text-emerald-700 font-medium">
                         <span className="flex items-center gap-1">
                           <Sparkles className="w-3 h-3" />
-                          {`${settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer'} ${discountPercent}% Off`}
+                          {discountPercent > 0
+                            ? `${settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer'} ${discountPercent}% Off`
+                            : adminDiscountLabel}
                         </span>
                         <span className="tabular-nums">-৳{formatPrice(nvoDiscount)}</span>
                       </div>
@@ -1510,26 +1523,36 @@ export default function CheckoutPage() {
                   )}
 
                   {/* Hint when both NVO and coupon exist but NVO wins */}
-                  {useNvo && couponDiscount > 0 && appliedCoupon && (
+                  {useNvo && appliedCoupon && (couponDiscount > 0 || appliedCoupon.freeShipping) && (
                     <p className="text-[10px] text-text-muted italic">
-                      Your {(settings?.timerLabel?.trim() || 'special offer').toLowerCase()} gives a better deal than coupon "{appliedCoupon.code}" (৳{formatPrice(couponDiscount)} off)
+                      Your {(settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'special offer').toLowerCase()} gives a better overall deal than coupon &ldquo;{appliedCoupon.code}&rdquo;
                     </p>
                   )}
                   {/* Hint when coupon is better than NVO */}
-                  {!useNvo && isOfferActive && nvoDiscount > 0 && couponDiscount > 0 && appliedCoupon && (
+                  {!useNvo && isOfferActive && nvoHasBenefit && appliedCoupon && (couponDiscount > 0 || appliedCoupon.freeShipping) && (
                     <p className="text-[10px] text-text-muted italic">
-                      Your coupon gives a better deal than the {(settings?.timerLabel?.trim() || 'special offer').toLowerCase()}
+                      Your coupon gives a better overall deal than the {(settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'special offer').toLowerCase()}
                     </p>
                   )}
 
-                  <div className="flex justify-between items-center text-ink">
-                    <div className="flex items-center gap-1 cursor-pointer">
+                  <div className="flex justify-between items-center text-ink gap-2">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span>Shipping Fee</span>
-                      <ChevronDown className="w-3.5 h-3.5" />
+                      {nvoFreeDeliveryApplied && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-xs">
+                          <Truck className="w-2.5 h-2.5 shrink-0" />
+                          <span>{settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer'}</span>
+                        </span>
+                      )}
                     </div>
-                    <span className="tabular-nums">
-                      {shippingFee === 0 && (isFreeDelivery || appliedCoupon?.freeShipping) ? (
-                        <span className="text-emerald-700 font-semibold uppercase">Free</span>
+                    <span className="tabular-nums flex items-center gap-1.5 shrink-0">
+                      {shippingFee === 0 && (isFreeDelivery || appliedCoupon?.freeShipping || nvoFreeDeliveryApplied) ? (
+                        <>
+                          {nvoFreeDeliveryApplied && !isFreeDelivery && selectedDistrict && baseDistrictRate > 0 && (
+                            <span className="text-text-muted line-through text-[11px]">৳{baseDistrictRate}</span>
+                          )}
+                          <span className="text-emerald-700 font-semibold uppercase">Free</span>
+                        </>
                       ) : selectedDistrict ? (
                         `৳${shippingFee}`
                       ) : (

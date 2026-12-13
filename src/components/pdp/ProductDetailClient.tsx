@@ -64,7 +64,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   const router = useRouter();
   const { addItem, addMultipleItems, closeCart, openCart, totalItems } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const { isOfferActive, discountPercent, calculateDiscount, settings } = useNewVisitorOffer();
+  const { isOfferActive, discountPercent, freeDelivery, calculateDiscount, settings } = useNewVisitorOffer();
   const { getReviewsForProduct } = useReviews();
   const approvedReviews = getReviewsForProduct(product.id, product.slug).filter((r) => r.status === 'approved');
   const avgRating = approvedReviews.length > 0
@@ -1106,12 +1106,19 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                       : 0;
 
                     // Flat rule: if product already has more discount than X%, keep it as is (exception);
-                    // otherwise, make it flat X% discount.
-                    const hasHigherExistingDiscount = existingDiscountPct > discountPercent;
-                    const effectiveDiscountPct = hasHigherExistingDiscount ? existingDiscountPct : discountPercent;
+                    // otherwise, make it flat X% discount. When discountPercent is 0 (Free Delivery only),
+                    // preserve existing product price & discount.
+                    const hasPercentOffer = discountPercent > 0;
+                    const hasHigherExistingDiscount = hasPercentOffer && existingDiscountPct > discountPercent;
+                    const effectiveDiscountPct = hasPercentOffer
+                      ? (hasHigherExistingDiscount ? existingDiscountPct : discountPercent)
+                      : existingDiscountPct;
                     const targetPrice = Math.round(comparePrice * (1 - discountPercent / 100));
-                    const nvoFinalPrice = hasHigherExistingDiscount ? Math.round(effectiveProduct.price) : Math.min(Math.round(effectiveProduct.price), targetPrice);
+                    const nvoFinalPrice = hasPercentOffer
+                      ? (hasHigherExistingDiscount ? Math.round(effectiveProduct.price) : Math.min(Math.round(effectiveProduct.price), targetPrice))
+                      : Math.round(effectiveProduct.price);
                     const showStrikethrough = comparePrice > nvoFinalPrice;
+                    const offerLabel = settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer';
 
                     return (
                       <>
@@ -1123,10 +1130,23 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                             ৳{formatPrice(comparePrice)}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60">
-                          <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                          {effectiveDiscountPct}% OFF · {hasHigherExistingDiscount ? 'Special Offer' : (settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer')}
-                        </span>
+                        {effectiveDiscountPct > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60">
+                            <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                            {hasPercentOffer
+                              ? `${effectiveDiscountPct}% OFF · ${hasHigherExistingDiscount ? 'Special Offer' : offerLabel}`
+                              : `(${effectiveDiscountPct}% OFF)`}
+                          </span>
+                        )}
+                        {freeDelivery && (
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded-[2px] border border-emerald-200/80">
+                            <Truck className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-700" />
+                            <span>
+                              {hasPercentOffer ? '+ Free Delivery' : `Free Delivery · ${offerLabel}`}
+                              {settings?.minOrderAmount && settings.minOrderAmount > 0 ? ` (৳${formatPrice(settings.minOrderAmount)}+)` : ''}
+                            </span>
+                          </span>
+                        )}
                       </>
                     );
                   })() : (

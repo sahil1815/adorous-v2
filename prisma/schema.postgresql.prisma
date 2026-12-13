@@ -263,6 +263,7 @@ model WelcomeOfferSettings {
   offerType         String   @default("FLOATING_POPUP") // "FLOATING_POPUP" | "DIRECT_DISCOUNT"
   discountReason    String   @default("Special Storewide Offer")
   discountPercent   Float    @default(10)
+  freeDelivery      Boolean  @default(false)
   delaySeconds      Int      @default(5)
   durationMinutes   Int      @default(30)
   maxDiscountAmount Float?   @default(500)

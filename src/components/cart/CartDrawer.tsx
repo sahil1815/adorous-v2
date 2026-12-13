@@ -27,8 +27,11 @@ export default function CartDrawer() {
     freeShippingThreshold,
     remainingForFreeShipping,
   } = useCart();
-  const { isOfferActive, discountPercent, calculateCompareDiscount, settings } = useNewVisitorOffer();
+  const { isOfferActive, discountPercent, freeDelivery, isFreeDeliveryEligible, calculateCompareDiscount, settings } = useNewVisitorOffer();
   const { compareSubtotal, discountAmount: nvoDiscount, payableSubtotal: nvoPayable } = calculateCompareDiscount(items);
+  const nvoFreeDeliveryActive = isFreeDeliveryEligible(subtotal);
+  const showNvoPercentDiscount = isOfferActive && discountPercent > 0 && nvoDiscount > 0;
+  const offerLabel = settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer';
 
   if (!isOpen) return null;
 
@@ -48,8 +51,13 @@ export default function CartDrawer() {
       }
       text += `   Qty: ${item.quantity} × ৳${formatPrice(item.product.price)} = ৳${formatPrice(item.product.price * item.quantity)}\n\n`;
     });
-    text += `Subtotal: ৳${formatPrice(subtotal)}\n`;
-    if (remainingForFreeShipping === 0) {
+    text += `Subtotal: ৳${formatPrice(showNvoPercentDiscount ? nvoPayable : subtotal)}\n`;
+    if (showNvoPercentDiscount) {
+      text += `Offer Applied: ${offerLabel} (${discountPercent}% Off: -৳${formatPrice(nvoDiscount)})\n`;
+    }
+    if (nvoFreeDeliveryActive) {
+      text += `Delivery: Free (${offerLabel})\n`;
+    } else if (remainingForFreeShipping === 0) {
       text += `Delivery: Free (Order > ৳2,000)\n`;
     } else {
       text += `Delivery: Dhaka ৳80 / Outside Dhaka ৳130\n`;
@@ -58,7 +66,17 @@ export default function CartDrawer() {
     return `https://wa.me/8801577731381?text=${encodeURIComponent(text)}`;
   };
 
-  const progressPercent = Math.min(100, Math.round((subtotal / freeShippingThreshold) * 100));
+  const offerMinForFreeShip =
+    isOfferActive && freeDelivery && settings?.minOrderAmount && settings.minOrderAmount > 0 && settings.minOrderAmount < freeShippingThreshold
+      ? settings.minOrderAmount
+      : null;
+  const effectiveFreeShipThreshold = offerMinForFreeShip ?? freeShippingThreshold;
+  const effectiveRemainingForFreeShip = nvoFreeDeliveryActive || remainingForFreeShipping === 0
+    ? 0
+    : Math.max(0, effectiveFreeShipThreshold - subtotal);
+  const progressPercent = effectiveRemainingForFreeShip === 0
+    ? 100
+    : Math.min(100, Math.round((subtotal / effectiveFreeShipThreshold) * 100));
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
@@ -89,12 +107,16 @@ export default function CartDrawer() {
 
         {/* Free Shipping Progress Indicator */}
         <div className="bg-sand/70 p-3.5 border-b border-line text-xs">
-          <div className="flex items-center justify-between font-medium text-ink mb-1.5">
+          <div className="flex items-center justify-between font-medium text-ink mb-1.5 gap-2">
             <span className="flex items-center gap-1.5">
-              <Truck className="w-4 h-4 text-gold-deep" />
-              {remainingForFreeShipping > 0 ? (
+              <Truck className={`w-4 h-4 shrink-0 ${effectiveRemainingForFreeShip === 0 ? 'text-success' : 'text-gold-deep'}`} />
+              {nvoFreeDeliveryActive ? (
+                <span className="text-success font-semibold">
+                  Free Delivery Unlocked · {offerLabel}
+                </span>
+              ) : effectiveRemainingForFreeShip > 0 ? (
                 <span>
-                  Add <strong className="text-gold-deep tabular-nums">৳{formatPrice(remainingForFreeShipping)}</strong> more for <strong className="text-gold-deep">FREE Delivery</strong>
+                  Add <strong className="text-gold-deep tabular-nums">৳{formatPrice(effectiveRemainingForFreeShip)}</strong> more for <strong className="text-gold-deep">FREE Delivery</strong>
                 </span>
               ) : (
                 <span className="text-success font-semibold">
@@ -102,12 +124,12 @@ export default function CartDrawer() {
                 </span>
               )}
             </span>
-            <span className="text-text-muted tabular-nums">{progressPercent}%</span>
+            <span className="text-text-muted tabular-nums shrink-0">{progressPercent}%</span>
           </div>
           <div className="w-full bg-line h-1.5 rounded-full overflow-hidden">
             <div
               className={`h-full transition-all duration-500 ${
-                remainingForFreeShipping === 0 ? 'bg-success' : 'bg-gold'
+                effectiveRemainingForFreeShip === 0 ? 'bg-success' : 'bg-gold'
               }`}
               style={{ width: `${progressPercent}%` }}
             />
@@ -312,7 +334,7 @@ export default function CartDrawer() {
                     </div>
 
                     <div className="text-sm font-semibold text-ink tabular-nums text-right">
-                      {isOfferActive ? (() => {
+                      {isOfferActive && discountPercent > 0 ? (() => {
                         const cp = getItemComparePrice(item);
                         const targetPrice = Math.round(cp * (1 - discountPercent / 100));
                         const effectivePrice = Math.min(Number(item.product.price) || targetPrice, targetPrice);
@@ -344,37 +366,59 @@ export default function CartDrawer() {
           <div className="p-4 sm:p-5 bg-sand/80 border-t border-line space-y-3">
             <div className="flex items-center justify-between text-sm">
               <span className="text-text-muted font-medium">Estimated Subtotal</span>
-              <span className={`font-semibold text-lg tabular-nums ${nvoDiscount > 0 ? 'text-text-muted line-through text-base' : 'text-ink'}`}>
-                ৳{formatPrice(nvoDiscount > 0 ? compareSubtotal : subtotal)}
+              <span className={`font-semibold text-lg tabular-nums ${showNvoPercentDiscount ? 'text-text-muted line-through text-base' : 'text-ink'}`}>
+                ৳{formatPrice(showNvoPercentDiscount ? compareSubtotal : subtotal)}
               </span>
             </div>
 
-            {nvoDiscount > 0 && (
-              <>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="inline-flex items-center gap-1.5 text-amber-800">
-                    <Gift className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    <span className="font-semibold text-xs tracking-tight">
-                      {(settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Storewide Offer')} {discountPercent}% Off
-                    </span>
+            {showNvoPercentDiscount && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="inline-flex items-center gap-1.5 text-amber-800">
+                  <Gift className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span className="font-semibold text-xs tracking-tight">
+                    {offerLabel} {discountPercent}% Off
                   </span>
-                  <span className="font-semibold text-sm text-success tabular-nums">
-                    -৳{formatPrice(nvoDiscount)}
+                </span>
+                <span className="font-semibold text-sm text-success tabular-nums">
+                  -৳{formatPrice(nvoDiscount)}
+                </span>
+              </div>
+            )}
+
+            {nvoFreeDeliveryActive && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="inline-flex items-center gap-1.5 text-emerald-800">
+                  <Truck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <span className="font-semibold text-xs tracking-tight">
+                    {offerLabel} · Free Delivery
                   </span>
-                </div>
-                {settings?.offerType === 'DIRECT_DISCOUNT' && (
-                  <div className="text-[11px] text-amber-800/80 -mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-600 inline-block"></span>
-                    <span>Applied automatically on all products</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-ink font-semibold">You Pay</span>
-                  <span className="font-bold text-lg text-ink tabular-nums">
-                    ৳{formatPrice(nvoPayable)}
-                  </span>
-                </div>
-              </>
+                </span>
+                <span className="font-bold text-[11px] text-emerald-700 uppercase tracking-wider px-1.5 py-0.5 bg-emerald-50 border border-emerald-200/80 rounded-xs">
+                  FREE
+                </span>
+              </div>
+            )}
+
+            {settings?.offerType === 'DIRECT_DISCOUNT' && (showNvoPercentDiscount || nvoFreeDeliveryActive) && (
+              <div className="text-[11px] text-amber-800/80 -mt-1 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-600 inline-block"></span>
+                <span>
+                  {showNvoPercentDiscount && nvoFreeDeliveryActive
+                    ? 'Applied automatically on all products · Free nationwide delivery'
+                    : nvoFreeDeliveryActive
+                      ? 'Free nationwide delivery applied automatically'
+                      : 'Applied automatically on all products'}
+                </span>
+              </div>
+            )}
+
+            {showNvoPercentDiscount && (
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-ink font-semibold">You Pay</span>
+                <span className="font-bold text-lg text-ink tabular-nums">
+                  ৳{formatPrice(nvoPayable)}
+                </span>
+              </div>
             )}
 
             <p className="text-[11px] text-text-muted flex items-center gap-1.5">

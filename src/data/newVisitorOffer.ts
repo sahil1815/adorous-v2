@@ -16,6 +16,8 @@ export interface WelcomeOfferSettingsData {
   /** Reason shown to the customer in the cart & checkout where discount is displayed */
   discountReason: string;
   discountPercent: number;
+  /** Whether complimentary nationwide free delivery is included with this offer */
+  freeDelivery: boolean;
   delaySeconds: number;
   durationMinutes: number;
   maxDiscountAmount: number | null;
@@ -42,8 +44,11 @@ export const NEW_VISITOR_OFFER = {
   /** Reason displayed at product cart page & checkout when discount applies */
   discountReason: 'Special Storewide Offer',
 
-  /** Discount percentage applied to all products */
+  /** Discount percentage applied to all products (0 allowed when freeDelivery is enabled) */
   discountPercent: 10,
+
+  /** Whether complimentary nationwide free delivery is included with this offer */
+  freeDelivery: false,
 
   /** Continuous trigger delay before popup opens (seconds) */
   delaySeconds: 5,
@@ -77,6 +82,7 @@ export const DEFAULT_WELCOME_OFFER_SETTINGS: WelcomeOfferSettingsData = {
   offerType: NEW_VISITOR_OFFER.offerType,
   discountReason: NEW_VISITOR_OFFER.discountReason,
   discountPercent: NEW_VISITOR_OFFER.discountPercent,
+  freeDelivery: NEW_VISITOR_OFFER.freeDelivery,
   delaySeconds: NEW_VISITOR_OFFER.delaySeconds,
   durationMinutes: NEW_VISITOR_OFFER.durationMinutes,
   maxDiscountAmount: NEW_VISITOR_OFFER.maxDiscountAmount,
