@@ -1,9 +1,25 @@
 'use client';
 
 import React from 'react';
-import { Search, Eye, EyeOff, X, Percent, PauseCircle, PenLine } from 'lucide-react';
+import {
+  Search,
+  Eye,
+  EyeOff,
+  X,
+  Percent,
+  PauseCircle,
+  PenLine,
+  PackageCheck,
+  AlertTriangle,
+  AlertCircle,
+  PackageX,
+} from 'lucide-react';
 import { CATEGORIES } from '@/data/catalogue';
 import { Product } from '@/types';
+import type {
+  StockFilterOption,
+  VisibilityFilterOption,
+} from '@/lib/stockStatus';
 
 export type DiscountFilterOption = 'all' | 'active' | 'paused' | 'none';
 export type CustomNoteFilterOption = 'all' | 'enabled' | 'disabled';
@@ -13,8 +29,13 @@ interface InventoryFiltersBarProps {
   onSearchChange: (val: string) => void;
   selectedCategory: string;
   onCategoryChange: (cat: string) => void;
-  visibilityFilter: 'all' | 'visible' | 'hidden';
-  onVisibilityChange: (filter: 'all' | 'visible' | 'hidden') => void;
+  visibilityFilter: VisibilityFilterOption;
+  onVisibilityChange: (filter: VisibilityFilterOption) => void;
+  stockFilter: StockFilterOption;
+  onStockFilterChange: (filter: StockFilterOption) => void;
+  inStockCount: number;
+  lowStockCount: number;
+  soldOutCount: number;
   discountFilter: DiscountFilterOption;
   onDiscountFilterChange: (filter: DiscountFilterOption) => void;
   activeDiscountCount: number;
@@ -36,6 +57,11 @@ export default function InventoryFiltersBar({
   onCategoryChange,
   visibilityFilter,
   onVisibilityChange,
+  stockFilter,
+  onStockFilterChange,
+  inStockCount,
+  lowStockCount,
+  soldOutCount,
   discountFilter,
   onDiscountFilterChange,
   activeDiscountCount,
@@ -49,9 +75,11 @@ export default function InventoryFiltersBar({
   visibleCount,
   hiddenCount,
 }: InventoryFiltersBarProps) {
+  const stockAlertCount = lowStockCount + soldOutCount;
   const isFiltered =
     selectedCategory !== 'all' ||
     visibilityFilter !== 'all' ||
+    stockFilter !== 'all' ||
     discountFilter !== 'all' ||
     customNoteFilter !== 'all' ||
     searchQuery.trim() !== '';
@@ -162,6 +190,7 @@ export default function InventoryFiltersBar({
             onClick={() => {
               onCategoryChange('all');
               onVisibilityChange('all');
+              onStockFilterChange('all');
               onDiscountFilterChange('all');
               onCustomNoteFilterChange('all');
               onSearchChange('');
@@ -171,6 +200,72 @@ export default function InventoryFiltersBar({
             Reset all filters
           </button>
         )}
+      </div>
+
+      {/* Stock Status Filter Row */}
+      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/5 text-xs">
+        <span className="text-[10px] uppercase font-semibold text-paper/40 tracking-wider mr-1">
+          Stock Status:
+        </span>
+        <button
+          type="button"
+          onClick={() => onStockFilterChange('all')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors cursor-pointer ${
+            stockFilter === 'all'
+              ? 'bg-paper/20 text-paper border border-white/20 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-paper border border-transparent'
+          }`}
+        >
+          All Stock ({activeProducts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => onStockFilterChange('in_stock')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            stockFilter === 'in_stock'
+              ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-emerald-300 border border-transparent'
+          }`}
+        >
+          <PackageCheck className="w-3 h-3 text-emerald-400" />
+          <span>In Stock ({inStockCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onStockFilterChange('stock_alert')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            stockFilter === 'stock_alert'
+              ? 'bg-orange-950/60 text-orange-300 border border-orange-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-orange-300 border border-transparent'
+          }`}
+        >
+          <AlertTriangle className="w-3 h-3 text-orange-400" />
+          <span>Stock Alerts ({stockAlertCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onStockFilterChange('low_stock')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            stockFilter === 'low_stock'
+              ? 'bg-amber-950/60 text-amber-300 border border-amber-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-amber-300 border border-transparent'
+          }`}
+        >
+          <AlertCircle className="w-3 h-3 text-amber-400" />
+          <span>Low Stock ({lowStockCount})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onStockFilterChange('sold_out')}
+          className={`px-2.5 py-1 rounded-xs text-[11px] font-medium transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            stockFilter === 'sold_out'
+              ? 'bg-rose-950/60 text-rose-300 border border-rose-500/50 font-semibold'
+              : 'bg-[#222222] text-paper/60 hover:text-rose-300 border border-transparent'
+          }`}
+        >
+          <PackageX className="w-3 h-3 text-rose-400" />
+          <span>Sold Out ({soldOutCount})</span>
+        </button>
       </div>
 
       {/* Discount Offer Filter Row */}

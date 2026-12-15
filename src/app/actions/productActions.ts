@@ -670,7 +670,11 @@ export async function updateStockAction(productIdOrSlug: string, stockQty: numbe
 
   try {
     if (!process.env.DATABASE_URL) return { success: true };
-    const inStock = stockQty === null || stockQty > 0;
+    const normalizedStockQty =
+      stockQty === null
+        ? null
+        : Math.max(0, Math.floor(Number.isFinite(Number(stockQty)) ? Number(stockQty) : 0));
+    const inStock = normalizedStockQty === null || normalizedStockQty > 0;
 
     const existing = await prisma.product.findFirst({
       where: {
@@ -688,7 +692,7 @@ export async function updateStockAction(productIdOrSlug: string, stockQty: numbe
 
     await prisma.product.update({
       where: { id: existing.id },
-      data: { stockQty, inStock },
+      data: { stockQty: normalizedStockQty, inStock },
     });
 
     // Synchronize variant (colorway) inventory in database
@@ -721,7 +725,7 @@ export async function updateStockAction(productIdOrSlug: string, stockQty: numbe
       revalidatePath('/');
     } catch {}
 
-    return { success: true, inStock, stockQty };
+    return { success: true, inStock, stockQty: normalizedStockQty };
   } catch (error: any) {
     console.error('[updateStockAction] Error:', error);
     return { success: false, error: error?.message || 'Failed to update stock' };

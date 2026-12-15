@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { Suspense, useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Product, ProductCategory } from '@/types';
 import { useInventory } from '@/context/InventoryContext';
 import {
@@ -24,9 +25,22 @@ import {
   AlertCircle,
   Percent,
   PenLine,
+  ArrowUpDown,
+  X,
 } from 'lucide-react';
 import { calculateSellingPrice, getProductDiscountStats } from '@/lib/pricing';
 import { CATEGORIES } from '@/data/catalogue';
+import {
+  StockFilterOption,
+  VisibilityFilterOption,
+  InventorySortOption,
+  getCommittedStockInfo,
+  matchesStockFilter,
+  compareInventoryProducts,
+  parseStockFilterParam,
+  parseVisibilityFilterParam,
+  parseInventorySortParam,
+} from '@/lib/stockStatus';
 import InventoryMetricsHeader from '@/components/admin/inventory/InventoryMetricsHeader';
 import InventoryFiltersBar, {
   DiscountFilterOption,
@@ -99,7 +113,16 @@ function fromDbProduct(p: any): Product {
   };
 }
 
-export default function AdminInventoryPage() {
+const STOCK_FILTER_LABELS: Record<Exclude<StockFilterOption, 'all'>, string> = {
+  in_stock: 'In Stock',
+  stock_alert: 'Stock Alerts (Low + Sold Out)',
+  low_stock: 'Low Stock (1–2 left)',
+  sold_out: 'Sold Out (0 pcs)',
+};
+
+function AdminInventoryContent() {
+  const searchParams = useSearchParams();
+
   const {
     customProducts,
     allProducts: contextProducts,
@@ -118,10 +141,18 @@ export default function AdminInventoryPage() {
   const [dbProducts, setDbProducts] = useState<Product[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Search & Filter
+  // Search, Filter & Sort
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'visible' | 'hidden'>('all');
+  const [visibilityFilter, setVisibilityFilter] = useState<VisibilityFilterOption>(() =>
+    parseVisibilityFilterParam(searchParams.get('visibility'))
+  );
+  const [stockFilter, setStockFilter] = useState<StockFilterOption>(() =>
+    parseStockFilterParam(searchParams.get('stock'))
+  );
+  const [sortBy, setSortBy] = useState<InventorySortOption>(() =>
+    parseInventorySortParam(searchParams.get('sort'))
+  );
   const [discountFilter, setDiscountFilter] = useState<DiscountFilterOption>('all');
   const [customNoteFilter, setCustomNoteFilter] = useState<CustomNoteFilterOption>('all');
   const [togglingVisibilityId, setTogglingVisibilityId] = useState<string | null>(null);
@@ -158,6 +189,37 @@ export default function AdminInventoryPage() {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
   };
+
+  // Sync visibility, stock, and sort params to URL without triggering Next.js router navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+
+    if (visibilityFilter === 'all') {
+      params.delete('visibility');
+    } else {
+      params.set('visibility', visibilityFilter);
+    }
+
+    if (stockFilter === 'all') {
+      params.delete('stock');
+    } else {
+      params.set('stock', stockFilter);
+    }
+
+    if (sortBy === 'newest') {
+      params.delete('sort');
+    } else {
+      params.set('sort', sortBy);
+    }
+
+    const qs = params.toString();
+    const nextUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [visibilityFilter, stockFilter, sortBy]);
 
   // Fetch real products from PostgreSQL
   useEffect(() => {
@@ -311,21 +373,17 @@ export default function AdminInventoryPage() {
     });
   }, [dbProducts, contextProducts]);
 
+  // Committed stock target (avoids localStorage stale overrides once DB products have loaded)
+  const getCommittedStockTarget = (prod: Product) =>
+    dbProducts === null ? getEffectiveProduct(prod) : prod;
+
   // Stock state helper
   const getStockState = (prod: Product) => {
     if (stockInputs[prod.id]) return stockInputs[prod.id];
-    if (prod.stockQty !== null && prod.stockQty !== undefined) {
-      return {
-        qty: prod.stockQty,
-        mode: 'tracked' as const,
-        saving: false,
-        saved: false,
-        error: null,
-      };
-    }
+    const info = getCommittedStockInfo(getCommittedStockTarget(prod));
     return {
-      qty: 10,
-      mode: (prod.inStock === false ? 'tracked' : 'unlimited') as 'unlimited' | 'tracked',
+      qty: info.qty,
+      mode: info.mode,
       saving: false,
       saved: false,
       error: null,
@@ -333,13 +391,24 @@ export default function AdminInventoryPage() {
   };
 
   const handleStockModeChange = (productId: string, mode: 'unlimited' | 'tracked') => {
-    const current = stockInputs[productId] || getStockState({ id: productId } as Product);
+    const product = activeProducts.find((p) => p.id === productId);
+    const current =
+      stockInputs[productId] ||
+      (product
+        ? getStockState(product)
+        : { qty: 10, mode: 'unlimited' as const, saving: false, saved: false, error: null });
+
+    const nextQty =
+      mode === 'tracked' && current.mode === 'unlimited' && current.qty <= 0
+        ? 10
+        : Math.max(0, Math.floor(Number.isFinite(Number(current.qty)) ? Number(current.qty) : 0));
+
     setStockInputs((prev) => ({
       ...prev,
       [productId]: {
         ...current,
         mode,
-        qty: current.qty || 10,
+        qty: nextQty,
         saved: false,
         error: null,
       },
@@ -347,10 +416,21 @@ export default function AdminInventoryPage() {
   };
 
   const handleStockQtyChange = (productId: string, qty: number) => {
-    const current = stockInputs[productId] || getStockState({ id: productId } as Product);
+    const product = activeProducts.find((p) => p.id === productId);
+    const current =
+      stockInputs[productId] ||
+      (product
+        ? getStockState(product)
+        : { qty: 0, mode: 'tracked' as const, saving: false, saved: false, error: null });
+
+    const normalizedQty = Math.max(
+      0,
+      Math.floor(Number.isFinite(Number(qty)) ? Number(qty) : 0)
+    );
+
     setStockInputs((prev) => ({
       ...prev,
-      [productId]: { ...current, qty, saved: false, error: null },
+      [productId]: { ...current, qty: normalizedQty, saved: false, error: null },
     }));
   };
 
@@ -737,53 +817,98 @@ export default function AdminInventoryPage() {
     }
   };
 
-  // Filter products across active collection
-  const filteredProducts = activeProducts.filter((prod) => {
-    const cleanSearch = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !cleanSearch ||
-      prod.name.toLowerCase().includes(cleanSearch) ||
-      prod.slug.toLowerCase().includes(cleanSearch) ||
-      prod.categoryLabel.toLowerCase().includes(cleanSearch);
+  // Top KPI card handlers
+  const handleResetTopFilters = () => {
+    setVisibilityFilter('all');
+    setStockFilter('all');
+  };
 
-    const matchesCategory =
-      selectedCategory === 'all' ||
-      prod.category === selectedCategory ||
-      (selectedCategory === 'more' && prod.category === 'umbrellas');
+  const handleSelectVisibilityCard = (target: 'visible' | 'hidden') => {
+    if (visibilityFilter === target && stockFilter === 'all') {
+      setVisibilityFilter('all');
+    } else {
+      setVisibilityFilter(target);
+      setStockFilter('all');
+    }
+  };
 
-    const effective = getEffectiveProduct(prod);
-    const isHidden =
-      effective.isHidden !== undefined ? effective.isHidden : Boolean(prod.isHidden);
+  const handleSelectStockCard = (target: 'in_stock' | 'stock_alert' | 'sold_out') => {
+    if (stockFilter === target && visibilityFilter === 'all') {
+      setStockFilter('all');
+    } else {
+      setStockFilter(target);
+      setVisibilityFilter('all');
+    }
+  };
 
-    const matchesVisibility =
-      visibilityFilter === 'all'
-        ? true
-        : visibilityFilter === 'visible'
-        ? !isHidden
-        : isHidden;
+  const handleResetAllFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setVisibilityFilter('all');
+    setStockFilter('all');
+    setDiscountFilter('all');
+    setCustomNoteFilter('all');
+  };
 
-    const discountStats = getProductDiscountStats(effective);
-    const matchesDiscount =
-      discountFilter === 'all'
-        ? true
-        : discountFilter === 'active'
-        ? discountStats.hasConfiguredDiscount && discountStats.discountEnabled
-        : discountFilter === 'paused'
-        ? discountStats.hasConfiguredDiscount && !discountStats.discountEnabled
-        : !discountStats.hasConfiguredDiscount;
+  // Filter and sort products across active collection (using committed stock state)
+  const filteredProducts = activeProducts
+    .filter((prod) => {
+      const cleanSearch = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        !cleanSearch ||
+        prod.name.toLowerCase().includes(cleanSearch) ||
+        prod.slug.toLowerCase().includes(cleanSearch) ||
+        prod.categoryLabel.toLowerCase().includes(cleanSearch);
 
-    const hasNote = Boolean(
-      effective.hasCustomNote !== undefined ? effective.hasCustomNote : prod.hasCustomNote
-    );
-    const matchesCustomNote =
-      customNoteFilter === 'all'
-        ? true
-        : customNoteFilter === 'enabled'
-        ? hasNote
-        : !hasNote;
+      const matchesCategory =
+        selectedCategory === 'all' ||
+        prod.category === selectedCategory ||
+        (selectedCategory === 'more' && prod.category === 'umbrellas');
 
-    return matchesSearch && matchesCategory && matchesVisibility && matchesDiscount && matchesCustomNote;
-  });
+      const effective = getEffectiveProduct(prod);
+      const isHidden =
+        effective.isHidden !== undefined ? effective.isHidden : Boolean(prod.isHidden);
+
+      const matchesVisibility =
+        visibilityFilter === 'all'
+          ? true
+          : visibilityFilter === 'visible'
+          ? !isHidden
+          : isHidden;
+
+      const stockBucket = getCommittedStockInfo(getCommittedStockTarget(prod)).bucket;
+      const matchesStock = matchesStockFilter(stockBucket, stockFilter);
+
+      const discountStats = getProductDiscountStats(effective);
+      const matchesDiscount =
+        discountFilter === 'all'
+          ? true
+          : discountFilter === 'active'
+          ? discountStats.hasConfiguredDiscount && discountStats.discountEnabled
+          : discountFilter === 'paused'
+          ? discountStats.hasConfiguredDiscount && !discountStats.discountEnabled
+          : !discountStats.hasConfiguredDiscount;
+
+      const hasNote = Boolean(
+        effective.hasCustomNote !== undefined ? effective.hasCustomNote : prod.hasCustomNote
+      );
+      const matchesCustomNote =
+        customNoteFilter === 'all'
+          ? true
+          : customNoteFilter === 'enabled'
+          ? hasNote
+          : !hasNote;
+
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesVisibility &&
+        matchesStock &&
+        matchesDiscount &&
+        matchesCustomNote
+      );
+    })
+    .sort((a, b) => compareInventoryProducts(a, b, sortBy, getCommittedStockTarget));
 
   // Effective products list for metrics & bulk modal
   const effectiveProducts = useMemo(
@@ -814,18 +939,15 @@ export default function AdminInventoryPage() {
     const eff = getEffectiveProduct(p);
     return eff.isHidden !== undefined ? eff.isHidden : Boolean(p.isHidden);
   }).length;
-  const inStockCount = activeProducts.filter((p) => {
-    const s = stockInputs[p.id] || getStockState(p);
-    return s.mode === 'unlimited' || s.qty > 2;
-  }).length;
-  const lowStockCount = activeProducts.filter((p) => {
-    const s = stockInputs[p.id] || getStockState(p);
-    return s.mode === 'tracked' && s.qty > 0 && s.qty <= 2;
-  }).length;
-  const soldOutCount = activeProducts.filter((p) => {
-    const s = stockInputs[p.id] || getStockState(p);
-    return s.mode === 'tracked' && s.qty === 0;
-  }).length;
+  const inStockCount = activeProducts.filter(
+    (p) => getCommittedStockInfo(getCommittedStockTarget(p)).bucket === 'in_stock'
+  ).length;
+  const lowStockCount = activeProducts.filter(
+    (p) => getCommittedStockInfo(getCommittedStockTarget(p)).bucket === 'low_stock'
+  ).length;
+  const soldOutCount = activeProducts.filter(
+    (p) => getCommittedStockInfo(getCommittedStockTarget(p)).bucket === 'sold_out'
+  ).length;
 
   return (
     <div className="space-y-8 pb-16">
@@ -904,7 +1026,10 @@ export default function AdminInventoryPage() {
         lowStockCount={lowStockCount}
         soldOutCount={soldOutCount}
         visibilityFilter={visibilityFilter}
-        onSelectVisibilityFilter={setVisibilityFilter}
+        stockFilter={stockFilter}
+        onResetTopFilters={handleResetTopFilters}
+        onSelectVisibilityCard={handleSelectVisibilityCard}
+        onSelectStockCard={handleSelectStockCard}
       />
 
       {/* Search & Category Filter */}
@@ -915,6 +1040,11 @@ export default function AdminInventoryPage() {
         onCategoryChange={setSelectedCategory}
         visibilityFilter={visibilityFilter}
         onVisibilityChange={setVisibilityFilter}
+        stockFilter={stockFilter}
+        onStockFilterChange={setStockFilter}
+        inStockCount={inStockCount}
+        lowStockCount={lowStockCount}
+        soldOutCount={soldOutCount}
         discountFilter={discountFilter}
         onDiscountFilterChange={setDiscountFilter}
         activeDiscountCount={activeDiscountCount}
@@ -931,14 +1061,51 @@ export default function AdminInventoryPage() {
 
       {/* Products List */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between text-xs text-paper/60 px-1">
-          <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-paper/60 px-1">
+          <div className="flex flex-wrap items-center gap-2">
             <span>
               {isLoading ? 'Synchronizing catalogue...' : `Showing ${filteredProducts.length} items`}
             </span>
-            <span className="text-[10px] px-2 py-0.5 rounded-xs bg-gold/10 text-gold-light border border-gold/20 font-medium">
-              Sorted by added date (newest first)
-            </span>
+
+            {stockFilter !== 'all' && (
+              <span className="inline-flex items-center gap-1.5 text-[10px] px-2 py-0.5 rounded-xs bg-rose-950/50 text-rose-200 border border-rose-500/40 font-medium">
+                <span>Stock: {STOCK_FILTER_LABELS[stockFilter]}</span>
+                <button
+                  type="button"
+                  onClick={() => setStockFilter('all')}
+                  aria-label="Clear stock filter"
+                  className="text-rose-300 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            <label className="inline-flex items-center gap-1.5 text-[11px] bg-[#1C1C1C] border border-gold/30 hover:border-gold/60 text-gold-light rounded-xs px-2.5 py-1 transition-colors">
+              <ArrowUpDown className="w-3 h-3 text-gold shrink-0" />
+              <span className="sr-only">Sort inventory products</span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as InventorySortOption)}
+                className="bg-transparent text-gold-light text-[11px] font-medium focus:outline-none cursor-pointer"
+              >
+                <option value="newest" className="bg-[#171717] text-paper">
+                  Sort: Added date (newest first)
+                </option>
+                <option value="stock_urgent" className="bg-[#171717] text-paper">
+                  Sort: Stock alerts first (Sold Out → Low)
+                </option>
+                <option value="stock_low_to_high" className="bg-[#171717] text-paper">
+                  Sort: Stock qty (low to high)
+                </option>
+                <option value="stock_high_to_low" className="bg-[#171717] text-paper">
+                  Sort: Stock qty (high to low)
+                </option>
+                <option value="name_asc" className="bg-[#171717] text-paper">
+                  Sort: Name (A → Z)
+                </option>
+              </select>
+            </label>
           </div>
           <span className="text-[11px] hidden sm:inline">
             100% Still-Life photography on warm stone plinths
@@ -951,10 +1118,40 @@ export default function AdminInventoryPage() {
             <p className="text-xs text-paper/50">Fetching inventory from database...</p>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="py-16 text-center bg-[#171717] border border-white/10 rounded-xs space-y-2">
+          <div className="py-16 text-center bg-[#171717] border border-white/10 rounded-xs space-y-3">
             <Package className="w-8 h-8 text-paper/30 mx-auto" />
-            <p className="text-sm text-paper/70 font-medium">No products match your search or filter</p>
-            <p className="text-xs text-paper/40">Try clearing the search query or switching categories.</p>
+            <p className="text-sm text-paper/80 font-medium">
+              {stockFilter === 'sold_out'
+                ? 'No sold-out products found'
+                : stockFilter === 'stock_alert'
+                ? 'No stock alerts right now'
+                : stockFilter === 'low_stock'
+                ? 'No low-stock products found'
+                : stockFilter === 'in_stock'
+                ? 'No in-stock products match your active filters'
+                : 'No products match your search or filter'}
+            </p>
+            <p className="text-xs text-paper/40">
+              {stockFilter === 'sold_out' || stockFilter === 'stock_alert' || stockFilter === 'low_stock'
+                ? 'All matching designs currently have healthy inventory, or try clearing other active filters.'
+                : 'Try clearing the search query or switching categories.'}
+            </p>
+            {(selectedCategory !== 'all' ||
+              visibilityFilter !== 'all' ||
+              stockFilter !== 'all' ||
+              discountFilter !== 'all' ||
+              customNoteFilter !== 'all' ||
+              searchQuery.trim() !== '') && (
+              <div>
+                <button
+                  type="button"
+                  onClick={handleResetAllFilters}
+                  className="px-3.5 py-1.5 bg-[#222222] hover:bg-gold hover:text-ink border border-white/15 hover:border-gold text-paper/80 text-xs font-medium rounded-xs transition-colors cursor-pointer"
+                >
+                  Reset all filters
+                </button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
@@ -1045,5 +1242,19 @@ export default function AdminInventoryPage() {
         onApplied={handleBulkCustomNotesApplied}
       />
     </div>
+  );
+}
+
+export default function AdminInventoryPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[400px] flex items-center justify-center text-xs text-gold-light/60 uppercase tracking-widest">
+          Loading Inventory Controls...
+        </div>
+      }
+    >
+      <AdminInventoryContent />
+    </Suspense>
   );
 }
