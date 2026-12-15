@@ -1,10 +1,11 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { 
   getOrders, 
   createOrder, 
   updateOrderStatus as updateOrderStatusDb,
+  UpdateOrderStatusResult,
   updateOrderPaymentStatus as updateOrderPaymentStatusDb,
   updateOrderCodAmount as updateOrderCodAmountDb,
   updateOrderCourier as updateOrderCourierDb,
@@ -15,6 +16,7 @@ import {
   updateOrderTotals as updateOrderTotalsDb,
   updateOrderShippingFee as updateOrderShippingFeeDb
 } from '@/app/actions/orderActions';
+import { useInventory } from '@/context/InventoryContext';
 import { PRODUCTS } from '@/data/catalogue'; // used as fallback if needed
 
 export type OrderStatus =
@@ -81,12 +83,13 @@ export interface AdminOrder {
 interface OrdersContextType {
   orders: AdminOrder[];
   isLoading: boolean;
+  updatingStatusOrderIds: Record<string, boolean>;
   refreshOrders: () => Promise<void>;
   addOrder: (
     order: Omit<AdminOrder, 'status' | 'courierPartner' | 'orderId'> &
       Partial<Pick<AdminOrder, 'status' | 'courierPartner' | 'orderId'>>
   ) => Promise<{ success: boolean; order?: { orderId: string; [key: string]: unknown }; error?: string }>;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<UpdateOrderStatusResult>;
   updateOrderPaymentStatus: (orderId: string, paymentStatus: PaymentVerificationStatus) => Promise<{ success: boolean; error?: string }>;
   updateOrderCodAmount: (orderId: string, codAmount: number) => Promise<{ success: boolean; error?: string }>;
   updateOrderCourier: (orderId: string, courierPartner: AdminOrder['courierPartner'], consignmentId: string) => Promise<void>;
@@ -131,8 +134,11 @@ interface OrdersContextType {
 const OrdersContext = createContext<OrdersContextType | undefined>(undefined);
 
 export function OrdersProvider({ children }: { children: React.ReactNode }) {
+  const { syncProductsAfterOrderChange } = useInventory();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [updatingStatusOrderIds, setUpdatingStatusOrderIds] = useState<Record<string, boolean>>({});
+  const updatingStatusRef = useRef<Set<string>>(new Set());
 
   const refreshOrders = async () => {
     // Only fetch admin orders if navigating within /admin
@@ -185,10 +191,65 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     return res;
   };
 
-  const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
+  const updateOrderStatus = async (
+    orderId: string,
+    status: OrderStatus
+  ): Promise<UpdateOrderStatusResult> => {
+    if (updatingStatusRef.current.has(orderId)) {
+      return { success: false, error: 'Status update already in progress for this order.' };
+    }
+
+    const currentOrder = orders.find((o) => o.orderId === orderId);
+    if (currentOrder?.status === status) {
+      return {
+        success: true,
+        previousStatus: status,
+        status,
+        stockAdjustment: 'none',
+        adjustedUnits: 0,
+        affectedProductIds: [],
+      };
+    }
+
+    updatingStatusRef.current.add(orderId);
+    setUpdatingStatusOrderIds((prev) => ({ ...prev, [orderId]: true }));
+
     // Optimistic update
-    setOrders(prev => prev.map(o => (o.orderId === orderId ? { ...o, status } : o)));
-    await updateOrderStatusDb(orderId, status);
+    setOrders((prev) => prev.map((o) => (o.orderId === orderId ? { ...o, status } : o)));
+
+    try {
+      const res = await updateOrderStatusDb(orderId, status);
+      if (!res.success) {
+        if (currentOrder) {
+          setOrders((prev) =>
+            prev.map((o) => (o.orderId === orderId ? { ...o, status: currentOrder.status } : o))
+          );
+        }
+        await refreshOrders();
+        return res;
+      }
+
+      if (res.stockAdjustment && res.stockAdjustment !== 'none') {
+        await syncProductsAfterOrderChange(res.affectedProductIds);
+      }
+
+      return res;
+    } catch (err: any) {
+      if (currentOrder) {
+        setOrders((prev) =>
+          prev.map((o) => (o.orderId === orderId ? { ...o, status: currentOrder.status } : o))
+        );
+      }
+      await refreshOrders();
+      return { success: false, error: err?.message || 'Failed to update order status' };
+    } finally {
+      updatingStatusRef.current.delete(orderId);
+      setUpdatingStatusOrderIds((prev) => {
+        const next = { ...prev };
+        delete next[orderId];
+        return next;
+      });
+    }
   };
 
   const updateOrderPaymentStatus = async (orderId: string, paymentStatus: PaymentVerificationStatus) => {
@@ -272,7 +333,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
 
     const res = await updateOrderItemQuantityDb(orderId, itemId, newQuantity, customGrandTotal, customShippingFee);
     if (res.success) {
-      await refreshOrders();
+      await Promise.all([refreshOrders(), syncProductsAfterOrderChange()]);
     }
     return res;
   };
@@ -356,7 +417,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
 
     const res = await updateOrderItemProductDb(payload);
     if (res.success) {
-      await refreshOrders();
+      await Promise.all([refreshOrders(), syncProductsAfterOrderChange()]);
     }
     return res;
   };
@@ -435,6 +496,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
       value={{
         orders,
         isLoading,
+        updatingStatusOrderIds,
         refreshOrders,
         addOrder,
         updateOrderStatus,
@@ -462,9 +524,10 @@ export function useOrders(): OrdersContextType {
     return {
       orders: [],
       isLoading: false,
+      updatingStatusOrderIds: {},
       refreshOrders: async () => {},
       addOrder: async () => ({ success: false }),
-      updateOrderStatus: async () => {},
+      updateOrderStatus: async () => ({ success: false }),
       updateOrderPaymentStatus: async () => ({ success: false }),
       updateOrderCodAmount: async () => ({ success: false }),
       updateOrderCourier: async () => {},

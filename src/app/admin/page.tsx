@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useOrders, AdminOrder, OrderStatus } from '@/context/OrdersContext';
-import { Package, RotateCcw } from 'lucide-react';
+import { Package, RotateCcw, CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { formatPrice } from '@/lib/formatPrice';
 import { getAllProducts } from '@/app/actions/productActions';
 import { PRODUCTS } from '@/data/catalogue';
@@ -72,6 +72,7 @@ function AdminOrdersDesk() {
   const {
     orders,
     isLoading,
+    updatingStatusOrderIds,
     refreshOrders,
     updateOrderStatus,
     updateOrderPaymentStatus,
@@ -82,6 +83,33 @@ function AdminOrdersDesk() {
     updateOrderShippingFee,
     updateOrderTotals,
   } = useOrders();
+
+  const [statusToast, setStatusToast] = useState<{
+    message: string;
+    type: 'success' | 'error' | 'info';
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showStatusToast = (
+    message: string,
+    type: 'success' | 'error' | 'info' = 'success'
+  ) => {
+    setStatusToast({ message, type });
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setStatusToast(null);
+    }, 4500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const searchParams = useSearchParams();
   const statusParam = searchParams.get('status');
@@ -411,8 +439,75 @@ function AdminOrdersDesk() {
     }
   };
 
+  const handleUpdateOrderStatus = async (orderId: string, nextStatus: OrderStatus) => {
+    const res = await updateOrderStatus(orderId, nextStatus);
+    if (!res.success) {
+      showStatusToast(res.error || 'Failed to update order status', 'error');
+      return;
+    }
+
+    const stageLabel = STATUS_CONFIG[nextStatus]?.label || nextStatus;
+    const units = res.adjustedUnits ?? 0;
+
+    if (res.stockAdjustment === 'restored' && units > 0) {
+      getAllProducts(true)
+        .then((serverProducts) => {
+          if (serverProducts && serverProducts.length > 0) {
+            setAvailableProducts(serverProducts.map(fromDbProduct));
+          }
+        })
+        .catch(() => {});
+      showStatusToast(
+        `Order ${orderId} marked as ${stageLabel} — +${units} ${units === 1 ? 'unit' : 'units'} restored to inventory.`,
+        'success'
+      );
+    } else if (res.stockAdjustment === 'deducted' && units > 0) {
+      getAllProducts(true)
+        .then((serverProducts) => {
+          if (serverProducts && serverProducts.length > 0) {
+            setAvailableProducts(serverProducts.map(fromDbProduct));
+          }
+        })
+        .catch(() => {});
+      showStatusToast(
+        `Order ${orderId} reactivated (${stageLabel}) — -${units} ${units === 1 ? 'unit' : 'units'} allocated from inventory.`,
+        'info'
+      );
+    }
+  };
+
   return (
     <div className="space-y-8">
+      {statusToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-5 right-5 z-50 max-w-md bg-[#141414]/95 backdrop-blur-md border px-4 py-3 rounded-xs shadow-2xl flex items-start gap-3 text-xs ${
+            statusToast.type === 'error'
+              ? 'border-rose-500/60 text-rose-200'
+              : statusToast.type === 'info'
+              ? 'border-gold/50 text-gold-light'
+              : 'border-emerald-500/50 text-emerald-200'
+          }`}
+        >
+          {statusToast.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          ) : statusToast.type === 'info' ? (
+            <Info className="w-4 h-4 text-gold shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          )}
+          <span className="flex-1 leading-relaxed font-medium">{statusToast.message}</span>
+          <button
+            type="button"
+            onClick={() => setStatusToast(null)}
+            className="text-paper/40 hover:text-paper p-0.5 cursor-pointer"
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
       {/* 1. Operational Stats & Financial Pipeline */}
       <OrderStatsHeader
         orders={orders}
@@ -574,7 +669,8 @@ function AdminOrdersDesk() {
               onStartSwapProduct={(ord, it, idx) =>
                 setSwappingProductState({ order: ord, item: it, index: idx })
               }
-              onUpdateStatus={updateOrderStatus}
+              onUpdateStatus={handleUpdateOrderStatus}
+              isUpdatingStatus={Boolean(updatingStatusOrderIds?.[order.orderId])}
               onUpdatePaymentStatus={updateOrderPaymentStatus}
               whatsAppLink={generateWhatsAppVerificationLink(order)}
               onOpenCustomWhatsAppModal={handleOpenCustomMessageModal}

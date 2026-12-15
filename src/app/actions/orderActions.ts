@@ -3,7 +3,67 @@
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
-import { deductStockInventory } from '@/lib/inventoryStock';
+import {
+  deductStockInventory,
+  deductStockInventoryInTx,
+  restoreStockInventoryInTx,
+  isStockRestoredOrderStatus,
+  InsufficientStockError,
+  AffectedStockProduct,
+} from '@/lib/inventoryStock';
+
+const VALID_ORDER_STATUSES = [
+  'pending',
+  'verified',
+  'packaging',
+  'handed_to_courier',
+  'delivered',
+  'returned',
+  'cancelled',
+] as const;
+
+export interface UpdateOrderStatusResult {
+  success: boolean;
+  error?: string;
+  previousStatus?: string;
+  status?: string;
+  stockAdjustment?: 'restored' | 'deducted' | 'none';
+  adjustedUnits?: number;
+  affectedProductIds?: string[];
+}
+
+function revalidateStockAffectedPaths(affectedProducts: AffectedStockProduct[] = []) {
+  try {
+    revalidatePath('/admin');
+    revalidatePath('/admin/inventory');
+    revalidatePath('/track-order');
+    revalidatePath('/account/orders');
+
+    if (affectedProducts.length > 0) {
+      revalidatePath('/shop');
+      revalidatePath('/');
+      revalidatePath('/collections');
+      revalidatePath('/lookbook');
+      revalidatePath('/pricing');
+
+      const seenCategories = new Set<string>();
+      const seenSlugs = new Set<string>();
+      for (const product of affectedProducts) {
+        if (product.category && !seenCategories.has(product.category)) {
+          seenCategories.add(product.category);
+          revalidatePath(`/${product.category}`);
+        }
+        if (product.category && product.slug) {
+          const slugPath = `/${product.category}/${product.slug}`;
+          if (!seenSlugs.has(slugPath)) {
+            seenSlugs.add(slugPath);
+            revalidatePath(slugPath);
+          }
+        }
+      }
+    }
+  } catch {}
+}
 import { getWelcomeOfferSettings } from './welcomeOfferActions';
 import { getPaymentSettings } from './paymentSettingsActions';
 import { generateNextOrderId } from '@/lib/orderId';
@@ -318,7 +378,7 @@ export async function createOrder(orderData: any) {
     });
     
     // Deduct stock for tracked products (atomic, safe for concurrent orders)
-    await deductStockInventory(
+    const stockResult = await deductStockInventory(
       order.items.map((item) => ({
         productId: item.productId ?? null,
         quantity: item.quantity,
@@ -389,8 +449,8 @@ export async function createOrder(orderData: any) {
       console.warn('[createOrder] Meta CAPI scheduling error:', capiError);
     }
 
+    revalidateStockAffectedPaths(stockResult.affectedProducts || []);
     try {
-      revalidatePath('/admin');
       revalidatePath('/admin/drafts');
     } catch {}
     return { success: true, order };
@@ -493,21 +553,121 @@ export async function getOrders() {
   return [];
 }
 
-export async function updateOrderStatus(orderId: string, status: string) {
+export async function updateOrderStatus(
+  orderId: string,
+  status: string
+): Promise<UpdateOrderStatusResult> {
   const session = await verifyAdminSession();
   if (!session) {
     return { success: false, error: 'Unauthorized: Admin authentication required.' };
   }
 
+  if (!VALID_ORDER_STATUSES.includes(status as (typeof VALID_ORDER_STATUSES)[number])) {
+    return { success: false, error: `Invalid order status: ${status}` };
+  }
+
   try {
-    await prisma.order.update({
-      where: { orderId },
-      data: { status },
+    if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_POOLED) {
+      return {
+        success: true,
+        status,
+        stockAdjustment: 'none',
+        adjustedUnits: 0,
+        affectedProductIds: [],
+      };
+    }
+
+    const txResult = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { orderId },
+        include: { items: true },
+      });
+
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      const previousStatus = order.status;
+      if (previousStatus === status) {
+        return {
+          previousStatus,
+          status,
+          stockAdjustment: 'none' as const,
+          adjustedUnits: 0,
+          affectedProducts: [] as AffectedStockProduct[],
+        };
+      }
+
+      const updated = await tx.order.updateMany({
+        where: { orderId, status: previousStatus },
+        data: { status },
+      });
+      if (updated.count === 0) {
+        throw new Error(
+          'Order status was updated simultaneously by another request. Please refresh and try again.'
+        );
+      }
+
+      const wasRestored = isStockRestoredOrderStatus(previousStatus);
+      const willBeRestored = isStockRestoredOrderStatus(status);
+      const orderItems = order.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+      }));
+
+      if (!wasRestored && willBeRestored) {
+        const stockRes = await restoreStockInventoryInTx(tx, orderItems);
+        return {
+          previousStatus,
+          status,
+          stockAdjustment:
+            stockRes.adjustedUnits > 0 ? ('restored' as const) : ('none' as const),
+          adjustedUnits: stockRes.adjustedUnits,
+          affectedProducts: stockRes.affectedProducts,
+        };
+      }
+
+      if (wasRestored && !willBeRestored) {
+        const stockRes = await deductStockInventoryInTx(tx, orderItems, {
+          strictAvailability: true,
+        });
+        return {
+          previousStatus,
+          status,
+          stockAdjustment:
+            stockRes.adjustedUnits > 0 ? ('deducted' as const) : ('none' as const),
+          adjustedUnits: stockRes.adjustedUnits,
+          affectedProducts: stockRes.affectedProducts,
+        };
+      }
+
+      return {
+        previousStatus,
+        status,
+        stockAdjustment: 'none' as const,
+        adjustedUnits: 0,
+        affectedProducts: [] as AffectedStockProduct[],
+      };
     });
-    revalidatePath('/admin');
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: String(error) };
+
+    revalidateStockAffectedPaths(txResult.affectedProducts);
+
+    return {
+      success: true,
+      previousStatus: txResult.previousStatus,
+      status: txResult.status,
+      stockAdjustment: txResult.stockAdjustment,
+      adjustedUnits: txResult.adjustedUnits,
+      affectedProductIds: txResult.affectedProducts.map((p) => p.id),
+    };
+  } catch (error: unknown) {
+    if (!(error instanceof InsufficientStockError)) {
+      console.error('[updateOrderStatus] Error:', error);
+    }
+    return {
+      success: false,
+      error: (error as Error)?.message || String(error),
+    };
   }
 }
 
@@ -702,31 +862,19 @@ export async function updateOrderItemQuantity(
         },
       });
 
-      // 6. Adjust product stock if tracked
-      if (targetItem.productId && quantityDiff !== 0) {
+      // 6. Adjust product stock if tracked and order is currently active (not cancelled/returned)
+      const shouldAdjustStock = !isStockRestoredOrderStatus(order.status);
+      if (shouldAdjustStock && targetItem.productId && quantityDiff !== 0) {
         if (quantityDiff < 0) {
-          // Quantity reduced -> restore stock back to inventory
-          const restoreCount = Math.abs(quantityDiff);
-          await tx.product.updateMany({
-            where: { id: targetItem.productId, NOT: { stockQty: null } },
-            data: {
-              stockQty: { increment: restoreCount },
-              inStock: true,
-            },
-          });
+          await restoreStockInventoryInTx(tx, [
+            { productId: targetItem.productId, quantity: Math.abs(quantityDiff) },
+          ]);
         } else if (quantityDiff > 0) {
-          // Quantity increased -> deduct from inventory
-          await tx.product.updateMany({
-            where: { id: targetItem.productId, stockQty: { not: null, gt: 0 } },
-            data: {
-              stockQty: { decrement: quantityDiff },
-            },
-          });
-          // Check if any tracked products hit 0
-          await tx.product.updateMany({
-            where: { id: targetItem.productId, stockQty: { lte: 0 }, NOT: { stockQty: null } },
-            data: { inStock: false, stockQty: 0 },
-          });
+          await deductStockInventoryInTx(
+            tx,
+            [{ productId: targetItem.productId, quantity: quantityDiff }],
+            { strictAvailability: false }
+          );
         }
       }
     });
@@ -907,43 +1055,35 @@ export async function updateOrderItemProduct({
         },
       });
 
-      // 7. Adjust inventory stocks if tracked
-      if (oldProductId && validProductId && oldProductId === validProductId) {
-        // Same product, different qty
-        const diff = newQuantity - oldQuantity;
-        if (diff < 0) {
-          await tx.product.updateMany({
-            where: { id: validProductId, NOT: { stockQty: null } },
-            data: { stockQty: { increment: Math.abs(diff) }, inStock: true },
-          });
-        } else if (diff > 0) {
-          await tx.product.updateMany({
-            where: { id: validProductId, stockQty: { not: null, gt: 0 } },
-            data: { stockQty: { decrement: diff } },
-          });
-          await tx.product.updateMany({
-            where: { id: validProductId, stockQty: { lte: 0 }, NOT: { stockQty: null } },
-            data: { inStock: false, stockQty: 0 },
-          });
-        }
-      } else {
-        // Product changed: restore old product stock
-        if (oldProductId) {
-          await tx.product.updateMany({
-            where: { id: oldProductId, NOT: { stockQty: null } },
-            data: { stockQty: { increment: oldQuantity }, inStock: true },
-          });
-        }
-        // Deduct new product stock
-        if (validProductId) {
-          await tx.product.updateMany({
-            where: { id: validProductId, stockQty: { not: null, gt: 0 } },
-            data: { stockQty: { decrement: newQuantity } },
-          });
-          await tx.product.updateMany({
-            where: { id: validProductId, stockQty: { lte: 0 }, NOT: { stockQty: null } },
-            data: { inStock: false, stockQty: 0 },
-          });
+      // 7. Adjust inventory stocks if tracked and order is currently active (not cancelled/returned)
+      const shouldAdjustStock = !isStockRestoredOrderStatus(order.status);
+      if (shouldAdjustStock) {
+        if (oldProductId && validProductId && oldProductId === validProductId) {
+          const diff = newQuantity - oldQuantity;
+          if (diff < 0) {
+            await restoreStockInventoryInTx(tx, [
+              { productId: validProductId, quantity: Math.abs(diff) },
+            ]);
+          } else if (diff > 0) {
+            await deductStockInventoryInTx(
+              tx,
+              [{ productId: validProductId, quantity: diff }],
+              { strictAvailability: false }
+            );
+          }
+        } else {
+          if (oldProductId) {
+            await restoreStockInventoryInTx(tx, [
+              { productId: oldProductId, quantity: oldQuantity },
+            ]);
+          }
+          if (validProductId) {
+            await deductStockInventoryInTx(
+              tx,
+              [{ productId: validProductId, quantity: newQuantity }],
+              { strictAvailability: false }
+            );
+          }
         }
       }
     });

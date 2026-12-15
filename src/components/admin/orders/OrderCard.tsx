@@ -150,6 +150,7 @@ interface OrderCardProps {
   onStartSwapProduct: (order: AdminOrder, item: any, idx: number) => void;
   // Status
   onUpdateStatus: (orderId: string, status: OrderStatus) => void;
+  isUpdatingStatus?: boolean;
   // Payment Status
   onUpdatePaymentStatus?: (orderId: string, status: 'pending' | 'verified' | 'fake') => void;
   // WhatsApp
@@ -195,6 +196,7 @@ export default function OrderCard({
   onCopyOrderInfo,
   onStartSwapProduct,
   onUpdateStatus,
+  isUpdatingStatus = false,
   onUpdatePaymentStatus,
   whatsAppLink,
   onOpenCustomWhatsAppModal,
@@ -1013,13 +1015,22 @@ export default function OrderCard({
 
           {/* Status Changer Dropdown */}
           <div className="space-y-1">
-            <label className="text-[10px] uppercase text-paper/50 tracking-wider block font-semibold">
-              Advance Fulfillment Stage:
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[10px] uppercase text-paper/50 tracking-wider block font-semibold">
+                Advance Fulfillment Stage:
+              </label>
+              {isUpdatingStatus && (
+                <span className="inline-flex items-center gap-1 text-[10px] text-gold font-medium">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>Syncing...</span>
+                </span>
+              )}
+            </div>
             <select
               value={order.status}
+              disabled={isUpdatingStatus}
               onChange={(e) => onUpdateStatus(order.orderId, e.target.value as OrderStatus)}
-              className="w-full h-9 px-2.5 bg-[#222222] border border-gold/30 rounded-xs text-xs text-gold-light font-medium focus:outline-none focus:border-gold"
+              className="w-full h-9 px-2.5 bg-[#222222] border border-gold/30 rounded-xs text-xs text-gold-light font-medium focus:outline-none focus:border-gold disabled:opacity-60 disabled:cursor-wait"
             >
               <option value="pending">1. Pending WhatsApp Verification</option>
               <option value="verified">2. WhatsApp Verified</option>

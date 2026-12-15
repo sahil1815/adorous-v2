@@ -6,7 +6,7 @@ import { Product, ProductCategory } from '@/types';
 import { getAllProducts } from '@/app/actions/productActions';
 
 export interface ProductOverride {
-  stockStatus: 'in_stock' | 'low_stock' | 'sold_out';
+  stockStatus?: 'in_stock' | 'low_stock' | 'sold_out';
   isNewDrop?: boolean;
   isBestseller?: boolean;
   price?: number;
@@ -44,7 +44,8 @@ interface InventoryContextType {
   addProduct: (product: Omit<Product, 'id'> & { id?: string }) => Product;
   updateProduct: (product: Product) => void;
   deleteProduct: (productId: string) => void;
-  updateProductStock: (productId: string, stockStatus: ProductOverride['stockStatus']) => void;
+  updateProductStock: (productId: string, stockStatus: 'in_stock' | 'low_stock' | 'sold_out') => void;
+  syncProductsAfterOrderChange: (productIds?: string[]) => Promise<void>;
   updateProductBadges: (productId: string, badges: { isNewDrop?: boolean; isBestseller?: boolean }) => void;
   updateProductPrice: (
     productId: string,
@@ -250,7 +251,10 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
     }, 500);
   };
 
-  const updateProductStock = (productId: string, stockStatus: ProductOverride['stockStatus']) => {
+  const updateProductStock = (
+    productId: string,
+    stockStatus: 'in_stock' | 'low_stock' | 'sold_out'
+  ) => {
     const current = overrides[productId] || { stockStatus: 'in_stock' };
     saveOverrides({
       ...overrides,
@@ -258,6 +262,73 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         ...current,
         stockStatus,
       },
+    });
+  };
+
+  const clearStaleStockOverrides = (
+    targetIds?: string[],
+    freshDbProducts?: Product[]
+  ) => {
+    setOverrides((prev) => {
+      let changed = false;
+      const next: Record<string, ProductOverride> = { ...prev };
+
+      if (Array.isArray(targetIds) && targetIds.length > 0) {
+        for (const id of targetIds) {
+          if (next[id] && next[id].stockStatus !== undefined) {
+            const cleaned = { ...next[id] };
+            delete cleaned.stockStatus;
+            if (Object.keys(cleaned).length === 0) {
+              delete next[id];
+            } else {
+              next[id] = cleaned;
+            }
+            changed = true;
+          }
+        }
+      } else if (freshDbProducts && freshDbProducts.length > 0) {
+        const dbMap = new Map(freshDbProducts.map((p) => [p.id, p]));
+        for (const [id, ov] of Object.entries(next)) {
+          if (ov.stockStatus === undefined) continue;
+          const dbProd = dbMap.get(id);
+          if (!dbProd) continue;
+          const dbInStock =
+            (dbProd.inStock ?? true) &&
+            (dbProd.stockQty === null || dbProd.stockQty === undefined || dbProd.stockQty > 0);
+          const overrideSoldOut = ov.stockStatus === 'sold_out';
+          if (overrideSoldOut === dbInStock) {
+            const cleaned = { ...ov };
+            delete cleaned.stockStatus;
+            if (Object.keys(cleaned).length === 0) {
+              delete next[id];
+            } else {
+              next[id] = cleaned;
+            }
+            changed = true;
+          }
+        }
+      } else {
+        for (const [id, ov] of Object.entries(next)) {
+          if (ov.stockStatus !== undefined) {
+            const cleaned = { ...ov };
+            delete cleaned.stockStatus;
+            if (Object.keys(cleaned).length === 0) {
+              delete next[id];
+            } else {
+              next[id] = cleaned;
+            }
+            changed = true;
+          }
+        }
+      }
+
+      if (!changed) return prev;
+      try {
+        localStorage.setItem(INVENTORY_STORAGE_KEY, JSON.stringify(next));
+      } catch (e) {
+        console.error(e);
+      }
+      return next;
     });
   };
 
@@ -508,8 +579,12 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         discountEnabled: override.discountEnabled !== undefined ? override.discountEnabled : (product.discountEnabled !== false),
         isNewDrop: override.isNewDrop !== undefined ? override.isNewDrop : product.isNewDrop,
         isBestseller: override.isBestseller !== undefined ? override.isBestseller : product.isBestseller,
-        inStock: override.stockStatus !== 'sold_out',
-        stockQty: override.stockStatus === 'sold_out' ? 0 : product.stockQty,
+        inStock:
+          override.stockStatus !== undefined
+            ? override.stockStatus !== 'sold_out'
+            : product.inStock,
+        stockQty:
+          override.stockStatus === 'sold_out' ? 0 : product.stockQty,
         isHidden: override.isHidden !== undefined ? override.isHidden : product.isHidden,
         hasCustomNote: override.hasCustomNote !== undefined ? override.hasCustomNote : product.hasCustomNote,
         customNotePrompt: override.customNotePrompt !== undefined ? override.customNotePrompt : product.customNotePrompt,
@@ -552,19 +627,28 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
       const endpoint = isAdminOrPreview
         ? '/api/products?includeHidden=true'
         : '/api/products';
-      const res = await fetch(endpoint);
+      const res = await fetch(endpoint, { cache: 'no-store' });
       const data = await res.json();
       if (data.success && Array.isArray(data.products) && data.products.length > 0) {
-        setDbProducts(data.products.map(fromDbProduct));
+        const mapped = data.products.map(fromDbProduct);
+        setDbProducts(mapped);
+        clearStaleStockOverrides(undefined, mapped);
         return;
       }
       const serverProducts = await getAllProducts(isAdminOrPreview);
       if (serverProducts) {
-        setDbProducts(serverProducts.map(fromDbProduct));
+        const mapped = serverProducts.map(fromDbProduct);
+        setDbProducts(mapped);
+        clearStaleStockOverrides(undefined, mapped);
       }
     } catch (e) {
       console.warn('[InventoryContext] Could not load products from DB:', e);
     }
+  };
+
+  const syncProductsAfterOrderChange = async (productIds?: string[]) => {
+    clearStaleStockOverrides(productIds);
+    await refreshProducts();
   };
 
   useEffect(() => {
@@ -617,6 +701,7 @@ export function InventoryProvider({ children }: { children: React.ReactNode }) {
         updateProduct,
         deleteProduct,
         updateProductStock,
+        syncProductsAfterOrderChange,
         updateProductBadges,
         updateProductPrice,
         applyDiscountUpdates,
