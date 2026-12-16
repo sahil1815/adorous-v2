@@ -4,9 +4,12 @@ import sharp from 'sharp';
 const ALLOWED_SHOPIFY_PREFIX = '/s/files/1/0693/0402/5136/';
 
 export async function GET(req: NextRequest) {
-  const rawUrl = req.nextUrl.searchParams.get('u');
+  const encodedB64 = req.nextUrl.searchParams.get('s');
+  const rawUrl = encodedB64
+    ? Buffer.from(encodedB64, 'base64url').toString('utf8')
+    : req.nextUrl.searchParams.get('u');
   if (!rawUrl) {
-    return new NextResponse('Missing u parameter', { status: 400 });
+    return new NextResponse('Missing s or u parameter', { status: 400 });
   }
 
   let target: URL;

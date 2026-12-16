@@ -31,6 +31,19 @@ export function canUseNextImage(src?: string | null): boolean {
   }
 }
 
+function encodeBase64Url(input: string): string {
+  // Works identically in Node.js (SSR) and Browser (Client Components)
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(input, 'utf8').toString('base64url');
+  }
+  const bytes = new TextEncoder().encode(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 /**
  * Converts a relative or .heic Shopify URL into an SEO-safe, non-HEIC absolute URL
  * (JPEG/PNG/WebP/AVIF) suitable for Open Graph, JSON-LD, sitemaps, and product feeds.
@@ -50,7 +63,7 @@ export function getSeoSafeImageUrl(rawUrl?: string | null, baseUrl: string = STO
       const parsed = new URL(abs);
       if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
         const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
-        return `${baseUrl.replace(/\/$/, '')}/api/media/image.jpg?u=${encodeURIComponent(cleanShopify)}`;
+        return `${baseUrl.replace(/\/$/, '')}/api/media/image.jpg?s=${encodeBase64Url(cleanShopify)}`;
       }
     } catch {}
   }
@@ -72,7 +85,7 @@ export function getDisplayImageUrl(rawUrl?: string | null): string {
       const parsed = new URL(trimmed);
       if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
         const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
-        return `/api/media/image.jpg?u=${encodeURIComponent(cleanShopify)}`;
+        return `/api/media/image.jpg?s=${encodeBase64Url(cleanShopify)}`;
       }
     } catch {}
   }

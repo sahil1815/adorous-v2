@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import { STORE_CONFIG } from '@/lib/storeConfig';
+import { getSeoSafeImageUrl } from '@/lib/imageOptimization';
 
 export interface BuildPageMetadataOptions {
   title: string;
@@ -19,26 +20,7 @@ export interface BuildPageMetadataOptions {
  * suitable for Open Graph, Twitter cards, JSON-LD, sitemaps, and product feeds.
  */
 export function resolveMetadataImageUrl(rawUrl?: string | null): string {
-  if (!rawUrl || !rawUrl.trim()) {
-    return STORE_CONFIG.defaultOgImage.url;
-  }
-  const trimmed = rawUrl.trim();
-  const abs = trimmed.startsWith('http://') || trimmed.startsWith('https://')
-    ? trimmed
-    : `${STORE_CONFIG.siteUrl}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
-
-  // Shopify HEIC images are transcoded cleanly via /api/media/image.jpg (valid image/jpeg, no .heic extension)
-  if (abs.toLowerCase().includes('.heic')) {
-    try {
-      const parsed = new URL(abs);
-      if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
-        const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
-        return `${STORE_CONFIG.siteUrl}/api/media/image.jpg?u=${encodeURIComponent(cleanShopify)}`;
-      }
-    } catch {}
-  }
-
-  return abs;
+  return getSeoSafeImageUrl(rawUrl, STORE_CONFIG.siteUrl);
 }
 
 export function buildPageMetadata({
