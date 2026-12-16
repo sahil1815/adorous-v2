@@ -68,40 +68,162 @@ import { getWelcomeOfferSettings } from './welcomeOfferActions';
 import { getPaymentSettings } from './paymentSettingsActions';
 import { generateNextOrderId } from '@/lib/orderId';
 import { verifyAdminSession } from '@/lib/adminAuth';
+import { getCustomerSessionFromCookie } from '@/lib/customerAuth';
 import { captureMetaRequestContext, sendMetaCapiEvent } from '@/lib/metaCapi';
 import { markMatchingDraftCheckoutsConverted } from '@/lib/draftConversion';
+import { PRODUCTS } from '@/data/catalogue';
 
 export async function createOrder(orderData: any) {
   try {
-    // 1. Authoritative price recalculation & stock validation from database
-    const itemProductIds = (orderData.items || [])
-      .map((i: any) => i.product?.id)
+    const [adminSession, customerSession] = await Promise.all([
+      verifyAdminSession(),
+      getCustomerSessionFromCookie(),
+    ]);
+    const isAdminCaller = Boolean(adminSession);
+
+    // 0. Basic payload & customer field validation
+    if (!orderData || !Array.isArray(orderData.items) || orderData.items.length === 0) {
+      return { success: false, error: 'Your shopping bag is empty.' };
+    }
+    if (orderData.items.length > 50) {
+      return { success: false, error: 'Order exceeds maximum distinct items limit (50).' };
+    }
+
+    const rawCustomer = orderData.customer || {};
+    const customerFullName = String(rawCustomer.fullName || '').trim().slice(0, 120);
+    const customerPhone = String(rawCustomer.phone || '').trim().slice(0, 32);
+    const customerEmail = rawCustomer.email ? String(rawCustomer.email).trim().slice(0, 160) : null;
+    const customerAddress = String(rawCustomer.address || '').trim().slice(0, 500);
+    const customerDistrict = String(rawCustomer.district || '').trim().slice(0, 100);
+    const customerGiftNote = rawCustomer.giftNote ? String(rawCustomer.giftNote).trim().slice(0, 500) : null;
+    const customerWhatsappUpdates = Boolean(rawCustomer.whatsappUpdates ?? true);
+
+    if (!customerFullName || !customerPhone || !customerAddress || !customerDistrict) {
+      return {
+        success: false,
+        error: 'Please provide your full name, phone number, delivery district, and full address.',
+      };
+    }
+
+    // 1. Authoritative price recalculation & stock validation from database (with static catalogue fallback)
+    const itemProductIds = orderData.items
+      .map((i: any) => (typeof i?.product?.id === 'string' ? i.product.id.trim() : ''))
+      .filter(Boolean);
+    const itemProductSlugs = orderData.items
+      .map((i: any) => (typeof i?.product?.slug === 'string' ? i.product.slug.trim().toLowerCase() : ''))
       .filter(Boolean);
 
     let authoritativeCompareSubtotal = 0;
     let authoritativeSellingSubtotal = 0;
     const authoritativeItems: Array<{ sell: number; comparePrice: number; qty: number }> = [];
-    let dbProductMap = new Map<string, { id: string; slug?: string; name: string; price: number; originalPrice?: number | null; inStock: boolean; stockQty: number | null; colorways: any[]; hasSetPricing?: boolean; setTiers?: any }>();
+    type CatalogueLookupProduct = {
+      id: string;
+      slug?: string;
+      name: string;
+      featuredImage?: string;
+      price: number;
+      originalPrice?: number | null;
+      inStock: boolean;
+      isHidden?: boolean;
+      stockQty: number | null;
+      colorways: any[];
+      hasSetPricing?: boolean;
+      setTiers?: any;
+    };
+    const dbProductMap = new Map<string, CatalogueLookupProduct>();
+    const dbProductSlugMap = new Map<string, CatalogueLookupProduct>();
 
-    if (itemProductIds.length > 0) {
+    if (itemProductIds.length > 0 || itemProductSlugs.length > 0) {
       try {
+        const orFilters: any[] = [];
+        if (itemProductIds.length > 0) orFilters.push({ id: { in: itemProductIds } });
+        if (itemProductSlugs.length > 0) orFilters.push({ slug: { in: itemProductSlugs } });
         const dbProducts = await prisma.product.findMany({
-          where: { id: { in: itemProductIds } },
-          select: { id: true, slug: true, name: true, price: true, originalPrice: true, inStock: true, stockQty: true, colorways: true, hasSetPricing: true, setTiers: true },
+          where: { OR: orFilters },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            featuredImage: true,
+            price: true,
+            originalPrice: true,
+            inStock: true,
+            isHidden: true,
+            stockQty: true,
+            colorways: true,
+            hasSetPricing: true,
+            setTiers: true,
+          },
         });
-        dbProductMap = new Map(dbProducts.map((p) => [p.id, p]));
+        for (const p of dbProducts) {
+          dbProductMap.set(p.id, p);
+          if (p.slug) dbProductSlugMap.set(p.slug.toLowerCase(), p);
+        }
       } catch (dbErr) {
         console.warn('[createOrder] Warning fetching product prices from DB:', dbErr);
       }
     }
 
-    // Server-side strict Out of Stock verification
-    for (const item of orderData.items || []) {
-      const dbProd = item.product?.id ? dbProductMap.get(item.product.id) : null;
-      if (dbProd) {
-        const isProductOos = dbProd.inStock === false || (dbProd.stockQty !== null && dbProd.stockQty <= 0);
+    const resolveAuthoritativeProduct = (item: any): CatalogueLookupProduct | null => {
+      const reqId = typeof item?.product?.id === 'string' ? item.product.id.trim() : '';
+      const reqSlug = typeof item?.product?.slug === 'string' ? item.product.slug.trim().toLowerCase() : '';
+      if (reqId && dbProductMap.has(reqId)) return dbProductMap.get(reqId)!;
+      if (reqSlug && dbProductSlugMap.has(reqSlug)) return dbProductSlugMap.get(reqSlug)!;
+
+      const staticMatch = PRODUCTS.find(
+        (p) => (reqId && p.id === reqId) || (reqSlug && p.slug.toLowerCase() === reqSlug)
+      );
+      if (!staticMatch) return null;
+      return {
+        id: staticMatch.id,
+        slug: staticMatch.slug,
+        name: staticMatch.name,
+        featuredImage: staticMatch.featuredImage,
+        price: staticMatch.price,
+        originalPrice: staticMatch.originalPrice ?? null,
+        inStock: staticMatch.inStock !== false,
+        isHidden: Boolean(staticMatch.isHidden),
+        stockQty: (staticMatch as any).stockQty ?? null,
+        colorways: staticMatch.colorways || [],
+        hasSetPricing: Boolean((staticMatch as any).hasSetPricing),
+        setTiers: (staticMatch as any).setTiers || [],
+      };
+    };
+
+    const resolvedOrderItems: Array<{
+      item: any;
+      authProd: CatalogueLookupProduct | null;
+      unitComparePrice: number;
+      unitSellPrice: number;
+      qty: number;
+    }> = [];
+
+    // Server-side strict Catalogue Existence & Out of Stock verification
+    for (const item of orderData.items) {
+      const authProd = resolveAuthoritativeProduct(item);
+
+      // Never fall back to client-supplied prices for unknown product IDs on public checkout
+      if (!authProd && !isAdminCaller) {
+        return {
+          success: false,
+          error: 'One or more items in your bag could not be verified in our catalogue. Please remove invalid items and try again.',
+        };
+      }
+
+      if (authProd && authProd.isHidden && !isAdminCaller) {
+        return {
+          success: false,
+          error: `"${authProd.name}" is currently unavailable for purchase.`,
+        };
+      }
+
+      const rawQty = Math.floor(Number(item?.quantity) || 1);
+      const qty = Math.min(50, Math.max(1, rawQty));
+
+      if (authProd) {
+        const isProductOos = authProd.inStock === false || (authProd.stockQty !== null && authProd.stockQty <= 0);
         const matchingColor = item.selectedColor
-          ? dbProd.colorways?.find(
+          ? authProd.colorways?.find(
               (c: any) =>
                 (c.id && item.selectedColor.id && c.id.toLowerCase() === item.selectedColor.id.toLowerCase()) ||
                 (c.colorId && item.selectedColor.colorId && c.colorId.toLowerCase() === item.selectedColor.colorId.toLowerCase()) ||
@@ -113,17 +235,35 @@ export async function createOrder(orderData: any) {
         if (isProductOos || isColorOos) {
           return {
             success: false,
-            error: `"${dbProd.name || item.product?.name || 'A selected piece'}" is currently SOLD OUT. Please remove it from your bag to proceed.`,
+            error: `"${authProd.name || item.product?.name || 'A selected piece'}" is currently SOLD OUT. Please remove it from your bag to proceed.`,
+          };
+        }
+
+        if (!isAdminCaller && authProd.stockQty !== null && qty > authProd.stockQty) {
+          return {
+            success: false,
+            error: `Only ${authProd.stockQty} unit${authProd.stockQty === 1 ? '' : 's'} of "${authProd.name}" currently remain in stock.`,
           };
         }
       }
 
-      let orig = dbProd?.originalPrice ?? item.product?.originalPrice;
-      let sell = dbProd ? Math.round(Number(dbProd.price)) : (Math.round(Number(item.product?.price)) || 0);
+      let orig = authProd ? authProd.originalPrice : item.product?.originalPrice;
+      let sell = authProd ? Math.round(Number(authProd.price)) : Math.max(0, Math.round(Number(item.product?.price)) || 0);
 
       // Check for set tier pricing
-      if (dbProd?.hasSetPricing && Array.isArray((dbProd as any).setTiers) && item.selectedSet) {
-        const matchingTier = (dbProd as any).setTiers.find(
+      const parsedTiers = Array.isArray(authProd?.setTiers)
+        ? authProd!.setTiers
+        : typeof authProd?.setTiers === 'string'
+        ? (() => {
+            try {
+              return JSON.parse(authProd.setTiers);
+            } catch {
+              return [];
+            }
+          })()
+        : [];
+      if (authProd?.hasSetPricing && Array.isArray(parsedTiers) && item.selectedSet) {
+        const matchingTier = parsedTiers.find(
           (t: any) => t.name === item.selectedSet || t.id === item.selectedSet
         );
         if (matchingTier && matchingTier.price) {
@@ -135,11 +275,17 @@ export async function createOrder(orderData: any) {
       }
 
       const comparePrice = orig && Number(orig) > sell ? Math.round(Number(orig)) : sell;
-      const qty = Math.max(1, Number(item.quantity) || 1);
 
       authoritativeCompareSubtotal += comparePrice * qty;
       authoritativeSellingSubtotal += sell * qty;
       authoritativeItems.push({ sell, comparePrice, qty });
+      resolvedOrderItems.push({
+        item,
+        authProd,
+        unitComparePrice: comparePrice,
+        unitSellPrice: sell,
+        qty,
+      });
     }
 
     const storeDiscountAmount = Math.max(0, authoritativeCompareSubtotal - authoritativeSellingSubtotal);
@@ -209,7 +355,8 @@ export async function createOrder(orderData: any) {
       let couponSavings = 0;
 
       if (upperCode === 'EID2026') {
-        if (authoritativeSellingSubtotal >= 2000) {
+        const eidExpiry = new Date('2026-05-15T23:59:59.000Z');
+        if (Date.now() <= eidExpiry.getTime() && authoritativeSellingSubtotal >= 2000) {
           couponSavings = Math.min(Math.round(authoritativeSellingSubtotal * 0.15), 800);
           validatedCouponCode = 'EID2026';
         } else {
@@ -233,14 +380,17 @@ export async function createOrder(orderData: any) {
         validatedShippingFee = 0;
         couponSavings = 0;
         validatedCouponCode = 'FREESHIP';
-      } else {
-        // Unknown or custom coupon: accept within reasonable bounds (cannot exceed 30% of selling subtotal)
+      } else if (isAdminCaller) {
+        // Only authenticated admins creating/importing manual orders may supply a custom voucher discount
         const claimed = Math.max(0, (Number(orderData.discountAmount) || 0) - storeDiscountAmount);
         if (claimed > 0 && claimed <= Math.round(authoritativeSellingSubtotal * 0.3)) {
           couponSavings = claimed;
         } else {
           validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;
         }
+      } else {
+        // Never trust unknown/unverified coupon discounts from public browser clients
+        validatedCouponCode = storeDiscountAmount > 0 ? 'STORE_DISCOUNT' : undefined;
       }
       validatedDiscountAmount = storeDiscountAmount + couponSavings;
     } else {
@@ -260,14 +410,14 @@ export async function createOrder(orderData: any) {
       (typeof orderData.paymentMethod === 'string' &&
         orderData.paymentMethod.toLowerCase().includes('online'));
 
-    let finalPaymentMethod = isOnlinePayment ? 'Online Payment (bKash/Nagad)' : (orderData.paymentMethod || 'Cash on Delivery');
+    const finalPaymentMethod = isOnlinePayment ? 'Online Payment (bKash/Nagad)' : 'Cash on Delivery';
     let finalTransactionId: string | null = null;
     let finalOnlineDiscountAmount: number | null = null;
     let finalCodAmount = 0;
-    let finalPaymentStatus = 'pending';
+    const finalPaymentStatus = 'pending';
 
     if (isOnlinePayment) {
-      const rawTrxId = typeof orderData.transactionId === 'string' ? orderData.transactionId.trim() : '';
+      const rawTrxId = typeof orderData.transactionId === 'string' ? orderData.transactionId.trim().slice(0, 64) : '';
       if (!rawTrxId) {
         return {
           success: false,
@@ -302,18 +452,41 @@ export async function createOrder(orderData: any) {
     }
 
     // Generate authoritative server-side continuous order ID (AF-YYYY-10001, AF-YYYY-10002, ...)
-    // Preserves legacy import IDs (AF-LEG-*) if explicitly provided
-    let finalOrderId = orderData.orderId;
-    if (!finalOrderId || !String(finalOrderId).startsWith('AF-LEG-')) {
+    // Only authenticated admins importing legacy records may specify AF-LEG-* IDs or staff fields
+    let finalOrderId: string;
+    if (isAdminCaller && orderData.orderId && String(orderData.orderId).startsWith('AF-LEG-')) {
+      finalOrderId = String(orderData.orderId).trim().slice(0, 40);
+    } else {
       finalOrderId = await generateNextOrderId();
     }
+
+    const resolvedCustomerUserId = isAdminCaller
+      ? (typeof orderData.customerUserId === 'string' && orderData.customerUserId.trim() ? orderData.customerUserId.trim() : (customerSession?.sub || null))
+      : (customerSession?.sub || null);
+
+    const resolvedStatus =
+      isAdminCaller &&
+      typeof orderData.status === 'string' &&
+      (VALID_ORDER_STATUSES as readonly string[]).includes(orderData.status)
+        ? orderData.status
+        : 'pending';
+
+    const resolvedCourierPartner =
+      isAdminCaller && typeof orderData.courierPartner === 'string'
+        ? orderData.courierPartner.trim().slice(0, 80) || null
+        : null;
+
+    const resolvedInternalNotes =
+      isAdminCaller && typeof orderData.internalNotes === 'string'
+        ? orderData.internalNotes.trim().slice(0, 1000) || null
+        : null;
 
     const order = await prisma.order.create({
       data: {
         orderId: finalOrderId,
-        customerUserId: orderData.customerUserId || null,
-        status: orderData.status || 'pending',
-        courierPartner: orderData.courierPartner,
+        customerUserId: resolvedCustomerUserId,
+        status: resolvedStatus,
+        courierPartner: resolvedCourierPartner,
         paymentMethod: finalPaymentMethod,
         transactionId: finalTransactionId,
         paymentStatus: finalPaymentStatus,
@@ -324,49 +497,39 @@ export async function createOrder(orderData: any) {
         discountAmount: validatedDiscountAmount > 0 ? validatedDiscountAmount : null,
         couponCode: validatedCouponCode || null,
         grandTotal: validatedGrandTotal,
-        internalNotes: orderData.internalNotes,
+        internalNotes: resolvedInternalNotes,
         customer: {
           create: {
-            fullName: orderData.customer.fullName,
-            phone: orderData.customer.phone,
-            email: orderData.customer.email,
-            address: orderData.customer.address,
-            district: orderData.customer.district,
-            giftNote: orderData.customer.giftNote,
-            whatsappUpdates: orderData.customer.whatsappUpdates,
+            fullName: customerFullName,
+            phone: customerPhone,
+            email: customerEmail,
+            address: customerAddress,
+            district: customerDistrict,
+            giftNote: customerGiftNote,
+            whatsappUpdates: customerWhatsappUpdates,
           },
         },
         items: {
-          create: (orderData.items || []).map((item: any) => {
-            const dbProd = item.product?.id ? dbProductMap.get(item.product.id) : null;
-            let orig = dbProd?.originalPrice ?? item.product?.originalPrice;
-            let sellPrice = dbProd ? Number(dbProd.price) : (item.product?.price ?? 0);
-
-            // Handle set pricing tier
-            if (dbProd?.hasSetPricing && Array.isArray((dbProd as any).setTiers) && item.selectedSet) {
-              const matchingTier = (dbProd as any).setTiers.find(
-                (t: any) => t.name === item.selectedSet || t.id === item.selectedSet
-              );
-              if (matchingTier && matchingTier.price) {
-                sellPrice = Number(matchingTier.price);
-                if (matchingTier.originalPrice) {
-                  orig = Number(matchingTier.originalPrice);
-                }
-              }
-            }
-
-            const itemPrice = orig && Number(orig) > sellPrice ? Math.round(Number(orig)) : Math.round(sellPrice);
+          create: resolvedOrderItems.map(({ item, authProd, unitComparePrice, qty }) => {
+            const dbBackedId = authProd && dbProductMap.has(authProd.id) ? authProd.id : null;
             return {
-              productId: dbProd?.id || item.product?.id || null,
-              productName: dbProd?.name || item.product?.name || 'Jewelry item',
-              productImage: item.product?.featuredImage || '',
-              price: itemPrice,
-              quantity: Number(item.quantity) || 1,
-              colorName: item.selectedColor?.name || (typeof item.selectedColor === 'string' ? item.selectedColor : 'Standard'),
-              colorHex: item.selectedColor?.hex || '#C5A880',
-              selectedSize: item.selectedSize || (Array.isArray(item.selectedSizes) ? item.selectedSizes.join(', ') : null),
-              selectedSet: item.selectedSet?.trim() || null,
-              customNote: item.customNote?.trim() || null,
+              productId: dbBackedId,
+              productName: (authProd?.name || String(item.product?.name || 'Jewelry item')).slice(0, 200),
+              productImage: String(authProd?.featuredImage || item.product?.featuredImage || '').slice(0, 500),
+              price: unitComparePrice,
+              quantity: qty,
+              colorName: String(
+                item.selectedColor?.name ||
+                  (typeof item.selectedColor === 'string' ? item.selectedColor : 'Standard')
+              ).slice(0, 80),
+              colorHex: String(item.selectedColor?.hex || '#C5A880').slice(0, 20),
+              selectedSize: item.selectedSize
+                ? String(item.selectedSize).slice(0, 120)
+                : Array.isArray(item.selectedSizes)
+                ? item.selectedSizes.join(', ').slice(0, 120)
+                : null,
+              selectedSet: item.selectedSet ? String(item.selectedSet).trim().slice(0, 100) : null,
+              customNote: item.customNote ? String(item.customNote).trim().slice(0, 300) : null,
             };
           }),
         },
@@ -388,13 +551,13 @@ export async function createOrder(orderData: any) {
     // Server-side atomic conversion of matching DraftCheckout leads (current session + earlier partial sessions)
     await markMatchingDraftCheckoutsConverted({
       orderId: finalOrderId,
-      sessionId: orderData.draftSessionId || null,
-      customerUserId: orderData.customerUserId || null,
-      phone: orderData.customer?.phone,
-      email: orderData.customer?.email,
-      fullName: orderData.customer?.fullName,
-      district: orderData.customer?.district,
-      address: orderData.customer?.address,
+      sessionId: typeof orderData.draftSessionId === 'string' ? orderData.draftSessionId : null,
+      customerUserId: resolvedCustomerUserId,
+      phone: customerPhone,
+      email: customerEmail,
+      fullName: customerFullName,
+      district: customerDistrict,
+      address: customerAddress,
       orderCreatedAt: order.createdAt,
     });
 
@@ -403,7 +566,7 @@ export async function createOrder(orderData: any) {
     try {
       const metaRequestContext = await captureMetaRequestContext();
       const resolvedExternalId =
-        orderData.customerUserId ||
+        resolvedCustomerUserId ||
         orderData.fbExternalId ||
         metaRequestContext.externalIdCookie ||
         orderData.draftSessionId ||
