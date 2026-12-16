@@ -10,14 +10,16 @@ import ProductCard from '@/components/ui/ProductCard';
 import { canUseNextImage } from '@/lib/imageOptimization';
 import {
   ArrowRight,
-  Star,
   ChevronRight,
   ShieldCheck,
   Truck,
   MessageCircle,
   RotateCcw,
   Layers,
+  Phone,
+  Mail,
 } from 'lucide-react';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export const revalidate = 300;
 
@@ -167,36 +169,32 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              {/* Quick Micro Proof & Machine-readable Contact Details */}
+              {/* Confirmed Boutique Facts & Machine-readable Contact Details */}
               <div className="mt-8 pt-5 border-t border-line flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-ink/75">
-                <div className="flex items-center space-x-1 text-gold">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 fill-gold" />
-                  ))}
-                  <a href="#client-stories" className="text-ink font-medium ml-1 hover:text-gold-deep transition-colors">
-                    4.9/5 Rating (Client Stories)
-                  </a>
-                </div>
+                <span className="text-ink font-medium inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-gold-deep" />
+                  <span>Cash on Delivery · All 64 Districts</span>
+                </span>
                 <span className="text-ink/30 hidden sm:inline">·</span>
                 <Link
                   href="/pricing"
                   className="hover:text-gold-deep transition-colors font-semibold text-gold-deep inline-flex items-center"
                 >
-                  Prices & Catalogue (৳ BDT)
+                  Prices &amp; Catalogue (৳ BDT)
                 </Link>
                 <span className="text-ink/30 hidden sm:inline">·</span>
                 <a
-                  href="tel:+8801577731381"
+                  href={`tel:${STORE_CONFIG.contact.phoneE164}`}
                   className="hover:text-gold-deep transition-colors font-medium inline-flex items-center"
                 >
-                  Tel: +880 15-7773-1381
+                  Tel: {STORE_CONFIG.contact.phoneDisplay}
                 </a>
                 <span className="text-ink/30 hidden sm:inline">·</span>
                 <a
-                  href="mailto:support@adorousfashion.store"
+                  href={`mailto:${STORE_CONFIG.contact.email}`}
                   className="hover:text-gold-deep transition-colors font-medium inline-flex items-center"
                 >
-                  support@adorousfashion.store
+                  {STORE_CONFIG.contact.email}
                 </a>
               </div>
             </div>
@@ -464,62 +462,101 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 10. REVIEWS & CLIENT CONFIDENCE */}
-      <section id="client-stories" className="py-16 bg-sand/50 border-t border-line">
+      {/* 10. OUR PROMISE (HONEST BOUTIQUE COMMITMENTS) */}
+      <section id="our-promise" className="py-16 bg-sand/50 border-t border-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-xl mx-auto mb-10">
+          <div className="text-center max-w-2xl mx-auto mb-10">
             <div className="text-xs font-semibold tracking-[0.2em] uppercase text-gold-ink">
-              Verified Client Stories
+              Transparent Service
             </div>
             <h2 className="font-serif text-2xl sm:text-3xl text-ink font-medium mt-1">
-              Loved Across Bangladesh
+              Our Promise
             </h2>
+            <p className="text-xs sm:text-sm text-ink/80 mt-2.5 leading-relaxed">
+              We are a new online boutique based in {STORE_CONFIG.location.display}, focused on clear still-life product photos, honest BDT pricing, and personal service as we earn your trust one order at a time.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-paper p-6 border border-line">
-              <div className="flex items-center space-x-1 text-gold mb-3">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-gold" />
-                ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="bg-paper p-6 border border-line space-y-2.5">
+              <div className="w-9 h-9 rounded-full bg-sand border border-gold/40 flex items-center justify-center text-gold-deep">
+                <ShieldCheck className="w-4 h-4" />
               </div>
-              <p className="text-xs text-ink/80 leading-relaxed italic">
-                "Ordered the Zari Choker Set for my sister's wedding in Gulshan. The intricate antique gold-tone filigree finish is stunning and so lightweight to wear. The WhatsApp team confirmed my delivery within 10 minutes!"
+              <h3 className="font-serif text-base font-semibold text-ink">
+                Cash on Delivery
+              </h3>
+              <p className="text-xs text-ink/80 leading-relaxed">
+                Cash on Delivery across {STORE_CONFIG.delivery.coverage} with zero advance payment required. bKash and Nagad are also accepted.
               </p>
-              <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink">Nafisa K.</span>
-                <span className="text-text-muted">Dhaka (Gulshan-2)</span>
-              </div>
             </div>
 
-            <div className="bg-paper p-6 border border-line">
-              <div className="flex items-center space-x-1 text-gold mb-3">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-gold" />
-                ))}
+            <div className="bg-paper p-6 border border-line space-y-2.5">
+              <div className="w-9 h-9 rounded-full bg-sand border border-gold/40 flex items-center justify-center text-whatsapp">
+                <MessageCircle className="w-4 h-4" />
               </div>
-              <p className="text-xs text-ink/80 leading-relaxed italic">
-                "The Meher emerald churi stack came in such beautiful packaging. The hand size 2-6 fits like a dream thanks to the sizing chart. Will definitely be ordering the maroon stack for Eid."
+              <h3 className="font-serif text-base font-semibold text-ink">
+                WhatsApp Confirmation
+              </h3>
+              <p className="text-xs text-ink/80 leading-relaxed">
+                Every order is confirmed personally on WhatsApp before dispatch to double-check your address, colour, and churi size.
               </p>
-              <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink">Sumaiya A.</span>
-                <span className="text-text-muted">Chattogram</span>
-              </div>
             </div>
 
-            <div className="bg-paper p-6 border border-line">
-              <div className="flex items-center space-x-1 text-gold mb-3">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-gold" />
-                ))}
+            <div className="bg-paper p-6 border border-line space-y-2.5">
+              <div className="w-9 h-9 rounded-full bg-sand border border-gold/40 flex items-center justify-center text-gold-deep">
+                <Truck className="w-4 h-4" />
               </div>
-              <p className="text-xs text-ink/80 leading-relaxed italic">
-                "The Gulshan bag structured leather quality is top tier. Hardware has that brushed brass luxury weight without feeling cheap. Delivery took only 3 days to Sylhet."
+              <h3 className="font-serif text-base font-semibold text-ink">
+                Clear Delivery Fees
+              </h3>
+              <p className="text-xs text-ink/80 leading-relaxed">
+                Dhaka: {STORE_CONFIG.delivery.dhakaDays} (৳{STORE_CONFIG.delivery.dhakaFee}) · Outside Dhaka: {STORE_CONFIG.delivery.outsideDhakaDays} (৳{STORE_CONFIG.delivery.outsideDhakaFee}) · Free delivery on orders of ৳{STORE_CONFIG.delivery.freeDeliveryThreshold.toLocaleString()}+.
               </p>
-              <div className="mt-4 pt-3 border-t border-line/60 flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink">Tasmiah H.</span>
-                <span className="text-text-muted">Sylhet</span>
+            </div>
+
+            <div className="bg-paper p-6 border border-line space-y-2.5">
+              <div className="w-9 h-9 rounded-full bg-sand border border-gold/40 flex items-center justify-center text-gold-deep">
+                <RotateCcw className="w-4 h-4" />
               </div>
+              <h3 className="font-serif text-base font-semibold text-ink">
+                7-Day Exchange &amp; Warranty
+              </h3>
+              <p className="text-xs text-ink/80 leading-relaxed">
+                7-day size and style exchange on unworn items in original packaging, plus a 6-month warranty on jewelry, churi &amp; earrings and a 1-year quality guarantee on bags.
+              </p>
+            </div>
+          </div>
+
+          {/* Direct Contact Strip */}
+          <div className="mt-8 p-5 bg-paper border border-line flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+            <div className="text-center sm:text-left">
+              <span className="font-semibold text-ink">Questions before ordering? Reach us directly:</span>
+              <span className="text-text-muted ml-1.5">{STORE_CONFIG.location.display}</span>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <a
+                href={STORE_CONFIG.contact.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-gold-deep transition-colors"
+              >
+                <MessageCircle className="w-3.5 h-3.5 text-whatsapp" />
+                <span>WhatsApp: {STORE_CONFIG.contact.phoneDisplay}</span>
+              </a>
+              <a
+                href={`tel:${STORE_CONFIG.contact.phoneE164}`}
+                className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-gold-deep transition-colors"
+              >
+                <Phone className="w-3.5 h-3.5 text-gold-deep" />
+                <span>Call: {STORE_CONFIG.contact.phoneDisplay}</span>
+              </a>
+              <a
+                href={`mailto:${STORE_CONFIG.contact.email}`}
+                className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-gold-deep transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 text-gold-deep" />
+                <span>{STORE_CONFIG.contact.email}</span>
+              </a>
             </div>
           </div>
         </div>

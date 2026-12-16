@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Review, ReviewStatus } from '@/types';
-import { SEED_REVIEWS, isReviewForProduct } from '@/data/reviews';
+import { isReviewForProduct } from '@/data/reviews';
 export { isReviewForProduct };
 
 interface ReviewsContextType {
@@ -18,91 +18,56 @@ interface ReviewsContextType {
   updateReviewStatus: (reviewId: string, status: ReviewStatus) => void;
   getReviewsForProduct: (productIdOrSlug: string, slug?: string) => Review[];
   getProductRating: (product: { id: string; slug?: string }) => { avg: number; count: number };
+  refreshReviews: () => Promise<void>;
 }
 
 const ReviewsContext = createContext<ReviewsContextType | undefined>(undefined);
 
-
-const SEED_VERSION = 'v6_20261004_exact_slug_matching';
+const REVIEW_CACHE_VERSION = 'v7_20261216_verified_db_only';
 
 export const ReviewsProvider = ({ children }: { children: ReactNode }) => {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
 
-  useEffect(() => {
+  const refreshReviews = useCallback(async () => {
     try {
-      const storedVersion = typeof window !== 'undefined' ? localStorage.getItem('adorous_reviews_version') : null;
-      const stored = typeof window !== 'undefined' ? localStorage.getItem('adorous_reviews') : null;
-
-      if (stored && storedVersion === SEED_VERSION) {
-        const parsed: Review[] = JSON.parse(stored);
-        setReviews(parsed);
-      } else {
-        // Upgrade / fresh seed migration:
-        // Always load full SEED_REVIEWS, plus any genuine user-submitted reviews (not old seeds, and not Manik fallback)
-        let userReviews: Review[] = [];
-        if (stored) {
-          try {
-            const parsed: Review[] = JSON.parse(stored);
-            const seedIds = new Set(SEED_REVIEWS.map((r) => r.id));
-            userReviews = parsed.filter(
-              (r) =>
-                !seedIds.has(r.id) &&
-                !r.id.startsWith('seed-rev-') &&
-                r.customerName !== 'Manik'
-            );
-          } catch (err) {
-            console.warn('Failed parsing previous reviews, resetting to fresh seeds', err);
-          }
-        }
-
-        const merged = [...SEED_REVIEWS, ...userReviews];
-        setReviews(merged);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('adorous_reviews', JSON.stringify(merged));
-          localStorage.setItem('adorous_reviews_version', SEED_VERSION);
+      const res = await fetch('/api/reviews', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.reviews)) {
+          setReviews(data.reviews);
+          return;
         }
       }
-    } catch (e) {
-      console.error('Error loading reviews from localStorage:', e);
-      setReviews(SEED_REVIEWS);
+    } catch {
+      // Fallback safely to empty array (never invent or restore seed reviews)
     }
-    setIsLoaded(true);
+    setReviews([]);
   }, []);
 
   useEffect(() => {
-    if (isLoaded && typeof window !== 'undefined') {
-      localStorage.setItem('adorous_reviews', JSON.stringify(reviews));
+    // Purge legacy placeholder reviews from browser localStorage
+    if (typeof window !== 'undefined') {
+      try {
+        const currentVersion = localStorage.getItem('adorous_reviews_version');
+        if (currentVersion !== REVIEW_CACHE_VERSION) {
+          localStorage.removeItem('adorous_reviews');
+          localStorage.setItem('adorous_reviews_version', REVIEW_CACHE_VERSION);
+        }
+      } catch {}
     }
-  }, [reviews, isLoaded]);
+    refreshReviews();
+  }, [refreshReviews]);
 
-  const addReview = (
-    productId: string,
-    customerName: string,
-    rating: number,
-    comment: string,
-    photoUrl?: string,
-    colorwayName?: string
-  ) => {
-    const newReview: Review = {
-      id: `rev-${Date.now()}`,
-      productId,
-      customerName,
-      rating,
-      comment,
-      photoUrl,
-      colorwayName,
-      status: 'pending', // All new reviews require admin approval
-      createdAt: new Date().toISOString(),
-    };
-    setReviews((prev) => [newReview, ...prev]);
-  };
+  const addReview = useCallback(() => {
+    // Unauthenticated client-side review submission is disabled.
+    // Verified buyers submit reviews via their unique delivered-order link (/review/[token]).
+  }, []);
 
-  const updateReviewStatus = (reviewId: string, status: ReviewStatus) => {
+  const updateReviewStatus = useCallback((reviewId: string, status: ReviewStatus) => {
     setReviews((prev) =>
       prev.map((r) => (r.id === reviewId ? { ...r, status } : r))
     );
-  };
+  }, []);
 
   const getReviewsForProduct = useCallback(
     (productIdOrSlug: string, slug?: string) => {
@@ -133,6 +98,7 @@ export const ReviewsProvider = ({ children }: { children: ReactNode }) => {
         updateReviewStatus,
         getReviewsForProduct,
         getProductRating,
+        refreshReviews,
       }}
     >
       {children}
