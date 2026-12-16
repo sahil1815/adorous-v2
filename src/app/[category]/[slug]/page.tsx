@@ -11,6 +11,8 @@ import { resolveTrustPolicy } from '@/lib/trustPolicies';
 import { getApprovedProductReviews } from '@/app/actions/reviewActions';
 import { buildPageMetadata } from '@/lib/seo';
 import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
+import { buildProductJsonLd, buildBreadcrumbJsonLd } from '@/lib/jsonLd';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 const getCachedProductBySlug = cache(getProductBySlug);
 
@@ -115,7 +117,14 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   // Dynamic stock, expiration, and real verified review aggregation
   const isInStock = isProductAvailable(product);
-  const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+  // Real verified buyer reviews & JSON-LD structured data
+  const productReviews = await getApprovedProductReviews(product.id);
+  const jsonLd = buildProductJsonLd(product, productReviews);
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: 'Home', url: STORE_CONFIG.siteUrl },
+    { name: product.categoryLabel || product.category, url: `${STORE_CONFIG.siteUrl}/${product.category}` },
+    { name: product.name, url: `${STORE_CONFIG.siteUrl}/${product.category}/${product.slug}` },
+  ]);
 
   // Similar / Pairing recommendations:
   // If sold out, prioritize same-category IN-STOCK alternatives so shoppers see immediate replacements.
@@ -181,127 +190,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
       (p) => (isInStock ? p.category !== product.category : p.category === product.category && isProductAvailable(p)) && p.id !== product.id
     ).slice(0, 4);
   }
-  const productReviews = await getApprovedProductReviews(product.id);
-  const reviewCount = productReviews.length;
-  const avgRating = reviewCount > 0
-    ? Number((productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
-    : 0;
-
-  // JSON-LD structured data for Google Rich Results
-  const jsonLd: Record<string, any> = {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: product.name,
-    url: `https://adorousfashion.store/${product.category}/${product.slug}`,
-    image: [product.featuredImage.startsWith('http') ? product.featuredImage : `https://adorousfashion.store${product.featuredImage}`],
-    description: product.description || product.tagline,
-    sku: product.id,
-    brand: {
-      '@type': 'Brand',
-      name: 'Adorous Fashion',
-    },
-    ...(reviewCount > 0
-      ? {
-          aggregateRating: {
-            '@type': 'AggregateRating',
-            ratingValue: avgRating,
-            reviewCount,
-            bestRating: 5,
-            worstRating: 1,
-          },
-          review: productReviews.slice(0, 5).map((r) => ({
-            '@type': 'Review',
-            author: {
-              '@type': 'Person',
-              name: r.customerName,
-            },
-            datePublished: r.createdAt.split('T')[0],
-            reviewBody: r.comment,
-            reviewRating: {
-              '@type': 'Rating',
-              ratingValue: r.rating,
-              bestRating: 5,
-              worstRating: 1,
-            },
-          })),
-        }
-      : {}),
-    offers: {
-      '@type': 'Offer',
-      url: `https://adorousfashion.store/${product.category}/${product.slug}`,
-      priceCurrency: 'BDT',
-      price: Math.round(product.price),
-      priceValidUntil: nextYear,
-      availability: isInStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      itemCondition: 'https://schema.org/NewCondition',
-      seller: {
-        '@type': 'Organization',
-        name: 'Adorous Fashion',
-        url: 'https://adorousfashion.store',
-      },
-      hasMerchantReturnPolicy: {
-        '@type': 'MerchantReturnPolicy',
-        applicableCountry: 'BD',
-        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-        merchantReturnDays: 7,
-        returnMethod: 'https://schema.org/ReturnByMail',
-        returnFees: 'https://schema.org/FreeReturn',
-      },
-      shippingDetails: {
-        '@type': 'OfferShippingDetails',
-        shippingRate: {
-          '@type': 'MonetaryAmount',
-          value: product.price >= 2000 ? 0 : 80,
-          currency: 'BDT',
-        },
-        shippingDestination: {
-          '@type': 'DefinedRegion',
-          addressCountry: 'BD',
-        },
-        deliveryTime: {
-          '@type': 'ShippingDeliveryTime',
-          handlingTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 0,
-            maxValue: 1,
-            unitCode: 'DAY',
-          },
-          transitTime: {
-            '@type': 'QuantitativeValue',
-            minValue: 1,
-            maxValue: 4,
-            unitCode: 'DAY',
-          },
-        },
-      },
-    },
-  };
-
-  const breadcrumbJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      {
-        '@type': 'ListItem',
-        position: 1,
-        name: 'Home',
-        item: 'https://adorousfashion.store',
-      },
-      {
-        '@type': 'ListItem',
-        position: 2,
-        name: product.categoryLabel || product.category,
-        item: `https://adorousfashion.store/${product.category}`,
-      },
-      {
-        '@type': 'ListItem',
-        position: 3,
-        name: product.name,
-        item: `https://adorousfashion.store/${product.category}/${product.slug}`,
-      },
-    ],
-  };
-
   // Resolve dynamic trust, guarantee & exchange policy for this category & piece
   const [categoryPolicy, globalPolicy] = await Promise.all([
     getTrustPolicyRecord(product.category),

@@ -8,6 +8,7 @@ import { getPageOrdering } from '@/app/actions/productOrderingActions';
 import { ProductCategory } from '@/types';
 import CategoryPageClient from '@/components/category/CategoryPageClient';
 import { buildPageMetadata } from '@/lib/seo';
+import { buildCategoryJsonLd } from '@/lib/jsonLd';
 
 const getCachedCategoryHeroSettings = cache(getCategoryHeroSettings);
 
@@ -93,54 +94,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     });
   }
 
-  const categoryJsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'CollectionPage',
-        '@id': `https://adorousfashion.store/${cat.slug}#webpage`,
-        url: `https://adorousfashion.store/${cat.slug}`,
-        name: `${cat.name} Collection | Adorous Fashion`,
-        description: cat.blurb,
-        isPartOf: {
-          '@id': 'https://adorousfashion.store/#website',
-        },
-        breadcrumb: {
-          '@id': `https://adorousfashion.store/${cat.slug}#breadcrumb`,
-        },
-      },
-      {
-        '@type': 'BreadcrumbList',
-        '@id': `https://adorousfashion.store/${cat.slug}#breadcrumb`,
-        itemListElement: [
-          {
-            '@type': 'ListItem',
-            position: 1,
-            name: 'Home',
-            item: 'https://adorousfashion.store',
-          },
-          {
-            '@type': 'ListItem',
-            position: 2,
-            name: cat.name,
-            item: `https://adorousfashion.store/${cat.slug}`,
-          },
-        ],
-      },
-      {
-        '@type': 'ItemList',
-        '@id': `https://adorousfashion.store/${cat.slug}#itemlist`,
-        name: `${cat.name} Catalog`,
-        numberOfItems: categoryProducts.length,
-        itemListElement: categoryProducts.map((p, idx) => ({
-          '@type': 'ListItem',
-          position: idx + 1,
-          name: p.name,
-          url: `https://adorousfashion.store/${p.category}/${p.slug}`,
-        })),
-      },
-    ],
-  };
+  const categoryJsonLd = buildCategoryJsonLd(cat, categoryProducts);
 
   return (
     <>
