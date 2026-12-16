@@ -63,7 +63,7 @@ export default function SizeFitPage() {
               <thead>
                 <tr className="bg-sand/60 border-b border-line text-ink uppercase tracking-wider text-[11px]">
                   <th className="p-3.5 sm:p-4 font-semibold">Size (BD/Indian)</th>
-                  <th className="p-3.5 sm:p-4 font-semibold">Inner Diameter</th>
+                  <th className="p-3.5 sm:p-4 font-semibold">Inner Diameter (in / cm / mm)</th>
                   <th className="p-3.5 sm:p-4 font-semibold">Hand Knuckle Circumference</th>
                   <th className="p-3.5 sm:p-4 font-semibold">Fit Profile</th>
                 </tr>
@@ -71,7 +71,7 @@ export default function SizeFitPage() {
               <tbody className="divide-y divide-line bg-paper">
                 <tr className="hover:bg-sand/20 transition-colors">
                   <td className="p-3.5 sm:p-4 font-bold text-ink">2-4</td>
-                  <td className="p-3.5 sm:p-4 tabular-nums">2.25&quot; (5.7 cm)</td>
+                  <td className="p-3.5 sm:p-4 tabular-nums">2.25&quot; (5.7 cm / 57 mm)</td>
                   <td className="p-3.5 sm:p-4 tabular-nums">7.0&quot; – 7.5&quot; (17.8 – 19.0 cm)</td>
                   <td className="p-3.5 sm:p-4 text-text-muted">Petite / Slender Hand</td>
                 </tr>
@@ -82,13 +82,13 @@ export default function SizeFitPage() {
                       Most Common
                     </span>
                   </td>
-                  <td className="p-3.5 sm:p-4 tabular-nums font-medium text-ink">2.37&quot; (6.0 cm)</td>
+                  <td className="p-3.5 sm:p-4 tabular-nums font-medium text-ink">2.375&quot; (6.0 cm / 60 mm)</td>
                   <td className="p-3.5 sm:p-4 tabular-nums font-medium text-ink">7.5&quot; – 8.0&quot; (19.0 – 20.3 cm)</td>
-                  <td className="p-3.5 sm:p-4 text-ink font-medium">Standard Bangladeshi Hand (70% of patrons)</td>
+                  <td className="p-3.5 sm:p-4 text-ink font-medium">Standard Bangladeshi Hand (~70% of buyers)</td>
                 </tr>
                 <tr className="hover:bg-sand/20 transition-colors">
                   <td className="p-3.5 sm:p-4 font-bold text-ink">2-8</td>
-                  <td className="p-3.5 sm:p-4 tabular-nums">2.50&quot; (6.4 cm)</td>
+                  <td className="p-3.5 sm:p-4 tabular-nums">2.50&quot; (6.4 cm / 64 mm)</td>
                   <td className="p-3.5 sm:p-4 tabular-nums">8.0&quot; – 8.5&quot; (20.3 – 21.6 cm)</td>
                   <td className="p-3.5 sm:p-4 text-text-muted">Comfort / Wider Knuckles</td>
                 </tr>
@@ -141,29 +141,40 @@ export default function SizeFitPage() {
           </div>
         </section>
 
-        {/* Necklace & Choker Guide */}
+        {/* Method 2: Measure an Existing Bangle */}
+        <section className="p-5 bg-sand/25 border border-line rounded-xs space-y-2">
+          <h3 className="font-serif text-base sm:text-lg text-ink font-medium">
+            Alternative Method: Measure a Bangle You Already Wear
+          </h3>
+          <p className="text-xs text-text-muted leading-relaxed">
+            Lay a rigid bangle that fits you comfortably flat on a centimeter/millimeter ruler and measure strictly across the <strong>inside diameter</strong> (inner edge to inner edge, excluding the bangle thickness):
+            <strong> 5.7 cm (57 mm) = 2-4</strong>, <strong>6.0 cm (60 mm) = 2-6</strong>, <strong>6.4 cm (64 mm) = 2-8</strong>. If you sit right between two sizes, choose the larger size or message us on WhatsApp (+880 15-7773-1381) before dispatch.
+          </p>
+        </section>
+
+        {/* Necklace & Jewelry Set Fit Guide */}
         <section className="space-y-4 pt-4 border-t border-line">
           <div className="space-y-1">
             <span className="text-[11px] font-semibold tracking-wider text-gold-ink uppercase">
-              Neckwear Profiles
+              Jewelry Set Fit Notes
             </span>
             <h2 className="text-xl sm:text-2xl font-serif text-ink">
-              Necklace & Choker Fit Guide
+              Necklace Sets, Bracelets &amp; Rings
             </h2>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="p-4 bg-paper border border-line rounded-xs space-y-1.5">
-              <h4 className="font-serif text-sm font-semibold text-ink">Bridal Filigree Choker (14&quot;–16&quot;)</h4>
+              <h3 className="font-serif text-sm font-semibold text-ink">2-Piece &amp; 5-Piece Necklace Sets</h3>
               <p className="text-xs leading-relaxed">
-                Hugs the base of the throat. Features an artisanal adjustable zari dori tie-back cords that effortlessly fit all neck circumferences.
+                Our crystal and pearl necklace suites use adjustable extender chains so the pendant sits comfortably along the collarbone across different neck sizes.
               </p>
             </div>
 
             <div className="p-4 bg-paper border border-line rounded-xs space-y-1.5">
-              <h4 className="font-serif text-sm font-semibold text-ink">Rigid Hasli Collar (16&quot;–17&quot;)</h4>
+              <h3 className="font-serif text-sm font-semibold text-ink">5-Piece Set Bracelets &amp; Rings</h3>
               <p className="text-xs leading-relaxed">
-                Rests along the collarbones with structured ergonomic curvature. Designed with flexible hollow-core brass for gentle slip-on placement.
+                The bracelet and ring included in our 5-piece fine jewelry box sets feature adjustable clasps or open-band sizing for flexible everyday comfort.
               </p>
             </div>
           </div>

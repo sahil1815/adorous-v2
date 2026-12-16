@@ -9,6 +9,7 @@ import { useProductOrdering, PageOrdering } from '@/context/ProductOrderingConte
 import { useOrders } from '@/context/OrdersContext';
 import { useReviews, isReviewForProduct } from '@/context/ReviewsContext';
 import ProductCard from '@/components/ui/ProductCard';
+import { CATEGORIES } from '@/data/catalogue';
 import { isProductOutOfStock } from '@/lib/productStock';
 import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import { ChevronDown, Truck, MessageCircle } from 'lucide-react';
@@ -340,8 +341,56 @@ export default function CategoryPageClient({
         )}
 
 
+        {/* Category Buyer's Guide (AEO / GEO Helpful Content) */}
+        {(() => {
+          const catMeta = CATEGORIES.find((c) => c.slug === categorySlug);
+          if (!catMeta?.buyerGuide) return null;
+          const guide = catMeta.buyerGuide;
+          return (
+            <section
+              aria-labelledby="category-buyer-guide"
+              className="mt-12 bg-sand/30 border border-line p-6 sm:p-8 rounded-[2px] space-y-4"
+            >
+              <div className="space-y-1.5">
+                <span className="text-[10px] font-semibold tracking-[0.2em] uppercase text-gold-ink">
+                  Buyer&apos;s Guide
+                </span>
+                <h2 id="category-buyer-guide" className="font-serif text-xl sm:text-2xl text-ink font-medium">
+                  {guide.heading}
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-ink/80 leading-relaxed max-w-3xl">
+                {guide.intro}
+              </p>
+              <ul className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-text-muted pt-1">
+                {guide.tips.map((tip, idx) => (
+                  <li key={idx} className="bg-paper border border-line p-3.5 rounded-[2px] leading-relaxed">
+                    {tip}
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 text-[11px] text-text-muted">
+                <span>{guide.banglaTerms}</span>
+                <div className="flex items-center gap-4 font-medium text-gold-deep">
+                  {categorySlug === 'churi' && (
+                    <Link href="/size-fit" className="hover:underline">
+                      Churi Size Chart →
+                    </Link>
+                  )}
+                  <Link href="/delivery-payment" className="hover:underline">
+                    Delivery &amp; COD →
+                  </Link>
+                  <Link href="/returns-exchange" className="hover:underline">
+                    7-Day Exchange &amp; Warranty →
+                  </Link>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
+
         {/* WhatsApp Styling Assistance Banner */}
-        <section className="mt-12 bg-[#FAF7F0] border border-line p-6 sm:p-10 rounded-[2px] flex flex-col md:flex-row items-center justify-between gap-6">
+        <section className="mt-10 bg-[#FAF7F0] border border-line p-6 sm:p-10 rounded-[2px] flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 text-center md:text-left">
             <span className="text-[11px] font-semibold text-gold-ink tracking-wider uppercase">
               Personal Style Consultation
@@ -350,7 +399,7 @@ export default function CategoryPageClient({
               Need help pairing {categoryName.toLowerCase()} with your saree or lehenga?
             </h2>
             <p className="text-xs text-text-muted max-w-xl">
-              Send your fabric photos directly to our Adorous Fashion on WhatsApp. Our stylist will send live video swatches and custom matching recommendations.
+              Send your outfit photo to Adorous Fashion on WhatsApp for colour-matching advice, churi sizing help, or delivery questions.
             </p>
           </div>
 
