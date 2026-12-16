@@ -49,7 +49,7 @@ const VALID_CATEGORIES = new Set([
   'collections',
 ]);
 
-const VALID_PREFIXES = new Set(['admin', 'preview', 'account', 'api', '.well-known', '_next']);
+const VALID_PREFIXES = new Set(['admin', 'preview', 'account', 'api', 'review', '.well-known', '_next']);
 
 export default async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;

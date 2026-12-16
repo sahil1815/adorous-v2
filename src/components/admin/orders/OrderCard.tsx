@@ -28,6 +28,7 @@ import {
 import { AdminOrder, OrderStatus } from '@/context/OrdersContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { getDistrictDeliveryFee } from '@/data/districts';
+import { getOrCreateOrderReviewLink } from '@/app/actions/reviewActions';
 
 export const STATUS_CONFIG: Record<
   OrderStatus,
@@ -208,6 +209,41 @@ export default function OrderCard({
   const totalItemCount = order.items.reduce((s, i) => s + i.quantity, 0);
 
   const [copiedTrxId, setCopiedTrxId] = useState(false);
+  const [reviewInviteUrl, setReviewInviteUrl] = useState<string | null>(null);
+  const [isGeneratingReviewLink, setIsGeneratingReviewLink] = useState(false);
+  const [copiedReviewLink, setCopiedReviewLink] = useState(false);
+
+  const handleOpenReviewWhatsApp = async () => {
+    setIsGeneratingReviewLink(true);
+    try {
+      const res = await getOrCreateOrderReviewLink(order.orderId);
+      if (res.success && res.reviewUrl && res.whatsappUrl) {
+        setReviewInviteUrl(res.reviewUrl);
+        window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        alert(res.error || 'Could not generate review link.');
+      }
+    } finally {
+      setIsGeneratingReviewLink(false);
+    }
+  };
+
+  const handleCopyReviewLink = async () => {
+    setIsGeneratingReviewLink(true);
+    try {
+      const res = await getOrCreateOrderReviewLink(order.orderId);
+      if (res.success && res.reviewUrl) {
+        setReviewInviteUrl(res.reviewUrl);
+        await navigator.clipboard.writeText(res.reviewUrl);
+        setCopiedReviewLink(true);
+        setTimeout(() => setCopiedReviewLink(false), 2500);
+      } else {
+        alert(res.error || 'Could not copy review link.');
+      }
+    } finally {
+      setIsGeneratingReviewLink(false);
+    }
+  };
   const isOnlinePayment =
     order.paymentMethod?.toLowerCase().includes('online') ||
     order.paymentMethod?.toLowerCase().includes('bkash');
@@ -1090,6 +1126,31 @@ export default function OrderCard({
                 </>
               )}
             </button>
+
+            {order.status === 'delivered' && (
+              <div className="pt-1 flex items-center space-x-1">
+                <button
+                  type="button"
+                  onClick={handleOpenReviewWhatsApp}
+                  disabled={isGeneratingReviewLink}
+                  className="flex-1 py-1.5 px-2 bg-gold/15 hover:bg-gold/25 border border-gold/40 text-gold-light rounded-xs text-[10px] font-semibold uppercase tracking-wider flex items-center justify-center space-x-1 transition-colors disabled:opacity-50 cursor-pointer"
+                  title="Send verified buyer review link on WhatsApp"
+                >
+                  <MessageCircle className="w-3 h-3" />
+                  <span>Send Review Link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyReviewLink}
+                  disabled={isGeneratingReviewLink}
+                  className="py-1.5 px-2 bg-[#252525] hover:bg-[#303030] border border-white/10 text-paper/80 rounded-xs text-[10px] flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer"
+                  title={reviewInviteUrl ? `Copy review link: ${reviewInviteUrl}` : 'Copy review link'}
+                  aria-label="Copy verified buyer review link"
+                >
+                  {copiedReviewLink ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>

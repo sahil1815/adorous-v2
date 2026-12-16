@@ -60,6 +60,7 @@ model Product {
   colorways           ProductColorway[]
   galleryImages       ProductGalleryImage[]
   orderItems          OrderItem[]
+  reviews             ProductReview[]
 
   @@index([category, isHidden])
   @@index([isHidden, featuredRank])
@@ -132,6 +133,8 @@ model Order {
   customerUserId       String?
   customerUser         CustomerUser? @relation(fields: [customerUserId], references: [id], onDelete: SetNull)
   items                OrderItem[]
+  reviewInvite         OrderReviewInvite?
+  reviews              ProductReview[]
 
   @@index([status, createdAt])
   @@index([customerUserId])
@@ -370,4 +373,35 @@ model TrustPolicySettings {
   showDelivery   Boolean  @default(true)
   updatedAt      DateTime @updatedAt
   createdAt      DateTime @default(now())
+}
+
+model OrderReviewInvite {
+  id        String   @id @default(uuid())
+  orderId   String   @unique
+  token     String   @unique
+  createdAt DateTime @default(now())
+
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+model ProductReview {
+  id             String    @id @default(uuid())
+  orderId        String
+  orderItemId    String    @unique
+  productId      String
+  customerName   String
+  colorwayName   String?
+  rating         Int
+  comment        String    @db.Text
+  status         String    @default("pending") // pending | approved | rejected
+  moderationNote String?   @db.Text
+  createdAt      DateTime  @default(now())
+  moderatedAt    DateTime?
+
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, status, createdAt])
+  @@index([orderId])
+  @@index([status, createdAt])
 }

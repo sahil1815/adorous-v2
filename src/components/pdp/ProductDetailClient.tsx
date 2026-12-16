@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Product, Colorway, BangleSetTier } from '@/types';
+import { Product, Colorway, BangleSetTier, Review } from '@/types';
 import { useCart } from '@/context/CartContext';
 import { useWishlist } from '@/context/WishlistContext';
 import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
@@ -55,9 +55,10 @@ interface ProductDetailClientProps {
   product: Product;
   pairsWellWith: Product[];
   trustPolicy?: ResolvedTrustPolicy;
+  initialReviews?: Review[];
 }
 
-export default function ProductDetailClient({ product, pairsWellWith, trustPolicy }: ProductDetailClientProps) {
+export default function ProductDetailClient({ product, pairsWellWith, trustPolicy, initialReviews = [] }: ProductDetailClientProps) {
   const activeTrustPolicy = useMemo(() => {
     return trustPolicy || resolveTrustPolicy(product);
   }, [trustPolicy, product]);
@@ -66,7 +67,8 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   const { isInWishlist, toggleWishlist } = useWishlist();
   const { isOfferActive, discountPercent, freeDelivery, calculateDiscount, settings } = useNewVisitorOffer();
   const { getReviewsForProduct } = useReviews();
-  const approvedReviews = getReviewsForProduct(product.id, product.slug).filter((r) => r.status === 'approved');
+  const contextReviews = getReviewsForProduct(product.id, product.slug).filter((r) => r.status === 'approved');
+  const approvedReviews = initialReviews.length > 0 ? initialReviews : contextReviews;
   const avgRating = approvedReviews.length > 0
     ? (approvedReviews.reduce((acc, rev) => acc + rev.rating, 0) / approvedReviews.length).toFixed(1)
     : null;
@@ -1880,7 +1882,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
         </div>
 
         {/* Reviews Section */}
-        <ReviewSection product={product} />
+        <ReviewSection product={product} initialReviews={approvedReviews} />
 
         {/* Similar Products (Screenshot 3 matching) */}
         {pairsWellWith.length > 0 && (

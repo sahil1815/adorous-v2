@@ -8,7 +8,7 @@ import { Product, ProductCategory } from '@/types';
 import ProductDetailClient from '@/components/pdp/ProductDetailClient';
 import { getTrustPolicyRecord } from '@/app/actions/trustPolicyActions';
 import { resolveTrustPolicy } from '@/lib/trustPolicies';
-import { getSeededProductReviews } from '@/data/reviews';
+import { getApprovedProductReviews } from '@/app/actions/reviewActions';
 
 const getCachedProductBySlug = cache(getProductBySlug);
 
@@ -189,10 +189,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
     pairsWellWith = PRODUCTS.filter((p) => p.category !== product.category && p.id !== product.id).slice(0, 4);
   }
 
-  // Dynamic stock, expiration, and review aggregation calculation
+  // Dynamic stock, expiration, and real verified review aggregation
   const isInStock = (product.inStock ?? true) && (product.stockQty === null || product.stockQty === undefined || product.stockQty > 0);
   const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-  const productReviews = getSeededProductReviews({ id: product.id, slug: product.slug });
+  const productReviews = await getApprovedProductReviews(product.id);
   const reviewCount = productReviews.length;
   const avgRating = reviewCount > 0
     ? Number((productReviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(1))
@@ -334,6 +334,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         product={product}
         pairsWellWith={pairsWellWith}
         trustPolicy={resolvedTrustPolicy}
+        initialReviews={productReviews}
       />
     </>
   );
