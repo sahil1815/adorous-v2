@@ -1,36 +1,39 @@
 import { NextResponse } from 'next/server';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export const dynamic = 'force-static';
 
-const llmsTxtContent = `# Adorous Fashion
+const SITE = STORE_CONFIG.siteUrl;
 
-> Adorous Fashion (https://adorousfashion.store) is a premier direct-to-consumer boutique studio in Bangladesh curating handcrafted luxury Pakistani & South Asian bridal jewelry sets, velvet churi (bangles), ladies' satchels and handbags, and artisanal lifestyle accessories. Operating with nationwide Cash on Delivery (COD) across all 64 districts in Bangladesh with personal WhatsApp order confirmation.
+const llmsTxtContent = `# ${STORE_CONFIG.brandName}
+
+> ${STORE_CONFIG.brandName} (${SITE}) is an online boutique in ${STORE_CONFIG.location.display} offering fine jewelry sets, churi bangles, PU leather and woven ladies' bags, earrings, and lifestyle items. Nationwide Cash on Delivery (COD) across ${STORE_CONFIG.delivery.coverage} with personal WhatsApp order confirmation.
 
 ## Core Collections
-- [Jewelry Sets](https://adorousfashion.store/jewelry): Handcrafted 5-piece bridal suites, crystal choker sets, and heritage festive suites presented in artisanal gift cases.
-- [Churi (Bangles)](https://adorousfashion.store/churi): Silk thread bangle collections, Kundan mirror border stacks, and velvet quads in sizes 2-4 (57mm), 2-6 (60mm), and 2-8 (64mm).
-- [Ladies' Bags](https://adorousfashion.store/bags): Architectural croc-embossed satchels, woven French tweed totes, and everyday commuter bags.
-- [Earrings](https://adorousfashion.store/earrings): Kashmiri heritage lotus & peacock jhumkas and multi-stone filigree bell earrings.
-- [Curated Lifestyle & More](https://adorousfashion.store/more): Curated lifestyle accessories, UV-blocking designer umbrellas, and artisanal keepsakes.
-- [Shop Full Catalogue](https://adorousfashion.store/shop): Complete product catalogue with real-time stock levels, pricing, and filters.
-- [Official Pricing & Catalogue](https://adorousfashion.store/pricing): Itemized prices in Bangladeshi Taka (৳ BDT) across all 30+ jewelry suites, velvet churi bangles, and satchel bags.
-- [Festive Lookbook 2026](https://adorousfashion.store/lookbook): Curated celebration styling, suite pairings, and photography inspirations.
+- [Jewelry Sets](${SITE}/jewelry): 5-piece fine jewelry gift box sets and 2-piece necklace-earring duos.
+- [Churi (Bangles)](${SITE}/churi): Silk thread bangle sets and festive churi stacks in sizes 2-4 (57mm), 2-6 (60mm), and 2-8 (64mm).
+- [Ladies' Bags](${SITE}/bags): Structured PU leather satchels, woven tweed handbags, and everyday commuter totes.
+- [Earrings](${SITE}/earrings): Kashmiri-inspired jhumkas and filigree bell earrings with hypoallergenic finishes.
+- [Lifestyle & More](${SITE}/more): Compact UV-protective folding umbrellas and ambient bedside lamps.
+- [Shop Full Catalogue](${SITE}/shop): Complete product catalogue with live stock status and pricing.
+- [Official Pricing & Catalogue](${SITE}/pricing): Itemized prices in Bangladeshi Taka (৳ BDT).
+- [Festive Lookbook 2026](${SITE}/lookbook): Curated still-life styling pairings.
 
 ## Customer Care & Operations
-- [Delivery & Payment Terms](https://adorousfashion.store/delivery-payment): Nationwide Cash on Delivery (COD) across all 64 districts in Bangladesh. Dhaka Metro: 1–2 days (৳80 fee); Outside Dhaka: 2–4 days (৳130 fee).
-- [Returns & Exchange Policy](https://adorousfashion.store/returns-exchange): 7-day hassle-free size and style exchange policy.
-- [Churi Sizing Guide](https://adorousfashion.store/size-fit): Official size guide for wrist measurements and standard bangle diameters.
-- [Frequently Asked Questions](https://adorousfashion.store/faq): Common inquiries regarding ordering, delivery, materials, and care.
-- [About the Atelier](https://adorousfashion.store/about): Studio ethos, craftsmanship standards, and still-life presentation.
-- [Contact Studio](https://adorousfashion.store/contact): WhatsApp (+8801577731381), direct telephone, and email support.
-- [Terms of Service](https://adorousfashion.store/terms): Ordering terms, warranty, and customer sales agreements.
-- [Privacy Policy](https://adorousfashion.store/privacy): Customer data protection and privacy standards.
+- [Delivery & Payment Terms](${SITE}/delivery-payment): Nationwide Cash on Delivery (COD) across all 64 districts, plus bKash and Nagad. Dhaka: ${STORE_CONFIG.delivery.dhakaDays} (৳${STORE_CONFIG.delivery.dhakaFee}); Outside Dhaka: ${STORE_CONFIG.delivery.outsideDhakaDays} (৳${STORE_CONFIG.delivery.outsideDhakaFee}); Free delivery on ৳${STORE_CONFIG.delivery.freeDeliveryThreshold.toLocaleString()}+.
+- [Returns & Exchange Policy](${SITE}/returns-exchange): 7-day size and style exchange (unworn, original packaging); 6-month warranty on jewelry, churi & earrings; 1-year quality guarantee on bags.
+- [Churi Sizing Guide](${SITE}/size-fit): Home measurement guide for sizes 2-4, 2-6, and 2-8.
+- [Frequently Asked Questions](${SITE}/faq): Answers on COD, parcel inspection, shipping, exchange steps, and jewelry care.
+- [About the Boutique](${SITE}/about): Rajshahi boutique overview, still-life-only photography standard, and quality policies.
+- [Contact Studio](${SITE}/contact): WhatsApp (${STORE_CONFIG.contact.phoneDisplay}), phone, and email (${STORE_CONFIG.contact.email}).
+- [Terms of Service](${SITE}/terms): Ordering terms, warranty, and sales agreement.
+- [Privacy Policy](${SITE}/privacy): Customer data protection and privacy standards.
 
 ## Machine-Readable Resources
-- [Full Knowledge Base & Product Manifest](https://adorousfashion.store/llms-full.txt): Complete product catalogue, specs, churi sizing, and nationwide shipping terms.
-- [Sitemap](https://adorousfashion.store/sitemap.xml): Complete XML sitemap of all product and category URLs.
-- [MCP Server Card](https://adorousfashion.store/.well-known/mcp/server-card.json): SEP-1649 Model Context Protocol server capabilities.
-- [Robots Configuration](https://adorousfashion.store/robots.txt): Search crawler directives with Content-Signal declared.
+- [Full Knowledge Base & Product Manifest](${SITE}/llms-full.txt): Complete product catalogue, sizing, and shipping terms.
+- [Sitemap](${SITE}/sitemap.xml): Canonical XML sitemap of indexable pages and products.
+- [MCP Server Card](${SITE}/.well-known/mcp/server-card.json): SEP-1649 Model Context Protocol server capabilities.
+- [Robots Configuration](${SITE}/robots.txt): Crawler directives with Content-Signal declared.
 `;
 
 export function GET() {

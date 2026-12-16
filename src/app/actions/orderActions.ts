@@ -3,6 +3,7 @@
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
+import { notifyIndexNow } from '@/lib/indexNow';
 import {
   deductStockInventory,
   deductStockInventoryInTx,
@@ -61,6 +62,12 @@ function revalidateStockAffectedPaths(affectedProducts: AffectedStockProduct[] =
           }
         }
       }
+      void notifyIndexNow([
+        ...Array.from(seenCategories).map((c) => `/${c}`),
+        ...Array.from(seenSlugs),
+        '/shop',
+        '/pricing',
+      ]);
     }
   } catch {}
 }

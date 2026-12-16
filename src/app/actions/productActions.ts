@@ -6,6 +6,7 @@ import { Product, BangleSetTier } from '@/types';
 import { revalidatePath } from 'next/cache';
 import { calculateSellingPrice, getProductDiscountStats, matchesDiscountRule, DiscountRuleOperator } from '@/lib/pricing';
 import { verifyAdminSession } from '@/lib/adminAuth';
+import { notifyIndexNow } from '@/lib/indexNow';
 
 let productDiscountColumnReady = false;
 
@@ -723,6 +724,12 @@ export async function updateStockAction(productIdOrSlug: string, stockQty: numbe
       revalidatePath(`/${existing.category}`);
       revalidatePath(`/${existing.category}/${existing.slug}`);
       revalidatePath('/');
+      void notifyIndexNow([
+        `/${existing.category}/${existing.slug}`,
+        `/${existing.category}`,
+        '/shop',
+        '/pricing',
+      ]);
     } catch {}
 
     return { success: true, inStock, stockQty: normalizedStockQty };
@@ -889,6 +896,13 @@ function revalidateCataloguePaths(categories: Set<string>, paths: string[]) {
     for (const p of paths) {
       if (p) revalidatePath(p);
     }
+    const indexNowUrls = [
+      ...Array.from(categories).filter(Boolean).map((c) => `/${c}`),
+      ...paths.filter(Boolean),
+      '/shop',
+      '/pricing',
+    ];
+    void notifyIndexNow(indexNowUrls);
   } catch {}
 }
 

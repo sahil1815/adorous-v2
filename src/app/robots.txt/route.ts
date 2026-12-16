@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export const dynamic = 'force-static';
 
@@ -7,20 +8,59 @@ Allow: /
 Allow: /api/mcp
 Allow: /api/products
 Allow: /api/catalog/
+Allow: /api/media/
 Allow: /.well-known/mcp/
 Disallow: /api/admin/
 Disallow: /admin
 Disallow: /admin/*
-Disallow: /checkout
-Disallow: /order-success/
 Disallow: /preview/
 Disallow: /preview/*
-Disallow: /promo/
-Disallow: /promo/*
+Disallow: /review/
+Disallow: /review/*
+
+User-Agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /admin/*
+Disallow: /api/admin/
+Disallow: /preview/
+Disallow: /review/
+
+User-Agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /admin/*
+Disallow: /api/admin/
+Disallow: /preview/
+Disallow: /review/
+
+User-Agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/*
+Disallow: /api/admin/
+Disallow: /preview/
+Disallow: /review/
+
+User-Agent: Claude-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/*
+Disallow: /api/admin/
+Disallow: /preview/
+Disallow: /review/
+
+User-Agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /admin/*
+Disallow: /api/admin/
+Disallow: /preview/
+Disallow: /review/
 
 Content-Signal: search=yes, ai-train=no
 
-Sitemap: https://adorousfashion.store/sitemap.xml
+Sitemap: ${STORE_CONFIG.siteUrl}/sitemap.xml
 `;
 
 export function GET() {

@@ -30,6 +30,7 @@ const VALID_STATIC_PATHS = new Set([
   'llms-full.txt',
   'robots.txt',
   'sitemap.xml',
+  '8f4c2a9e7b1d4063a5e8c2f19d3b7e40.txt',
   'apple-icon.png',
   'icon.png',
   'favicon.ico',
