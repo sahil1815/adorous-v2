@@ -12,6 +12,7 @@ import { useInventory } from '@/context/InventoryContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { isProductOutOfStock, isColorwayOutOfStock, isProductLowStock } from '@/lib/productStock';
 import { canUseNextImage } from '@/lib/imageOptimization';
+import { resolveCanonicalProductPricing } from '@/lib/productPricing';
 
 interface ProductCardProps {
   product: Product;
@@ -60,31 +61,13 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
   const isCurrentColorOutOfStock = isColorwayOutOfStock(product, activeColor);
   const isLowStock = isProductLowStock(product);
 
-  // Price & Discount calculations (synchronized with ProductDetailClient)
-  const baseOriginalPrice = product.originalPrice && product.originalPrice > product.price
-    ? product.originalPrice
-    : product.price;
-
-  const existingDiscountPct = product.originalPrice && product.originalPrice > product.price
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
-
-  // Flat discount rule:
-  // If product already has more discount than discountPercent, keep it as is (exception);
-  // otherwise, make it flat discountPercent. When discountPercent is 0 (e.g. Free Delivery only),
-  // preserve existing product pricing untouched.
-  const isPercentOfferActive = isOfferActive && discountPercent > 0;
-  const hasHigherExistingDiscount = isPercentOfferActive && existingDiscountPct > discountPercent;
-  const displayDiscountPct = isPercentOfferActive
-    ? (hasHigherExistingDiscount ? existingDiscountPct : discountPercent)
-    : existingDiscountPct;
-
-  const targetPrice = Math.round(baseOriginalPrice * (1 - discountPercent / 100));
-  const sellingPrice = isPercentOfferActive
-    ? (hasHigherExistingDiscount ? Math.round(product.price) : Math.min(Math.round(product.price), targetPrice))
-    : Math.round(product.price);
-
-  const strikethroughPrice = baseOriginalPrice > sellingPrice ? baseOriginalPrice : null;
+  // Canonical price & discount (consistent across SSR, cards, PDP, JSON-LD, and feeds)
+  const {
+    sellingPrice,
+    comparePrice: strikethroughPrice,
+    discountPercent: displayDiscountPct,
+  } = resolveCanonicalProductPricing(product);
+  const hasCheckoutOffer = isOfferActive && discountPercent > 0;
 
   const isSaved = isInWishlist(product.id);
 
@@ -186,6 +169,11 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
               Free Delivery
             </span>
           )}
+          {hasCheckoutOffer && !isAllOutOfStock && !isCurrentColorOutOfStock && (
+            <span className="bg-ink/90 text-gold-light text-[9px] sm:text-[10px] tracking-[0.08em] uppercase px-2 py-0.5 font-semibold shadow-xs border border-gold/40">
+              +{discountPercent}% at Checkout
+            </span>
+          )}
         </div>
 
         {/* Out of Stock Frosted Architectural Plaque in Center */}
@@ -254,7 +242,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           {/* Eyebrow / Category & Stock indicator */}
           <div className="flex items-center justify-between gap-1 text-[10px] tracking-[0.16em] uppercase text-text-muted font-medium min-w-0">
             <span className="truncate">
-              {product.categoryLabel === 'Fine Jewelry Sets' ? 'Fashion Jewelry Sets' : product.categoryLabel}
+              {product.categoryLabel}
             </span>
             {isCurrentColorOutOfStock ? (
               <span className="shrink-0 text-[9px] sm:text-[10px] font-bold tracking-[0.12em] text-[#9E2A2B] uppercase flex items-center gap-1">

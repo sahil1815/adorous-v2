@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { PRODUCTS, CATEGORIES } from '@/data/catalogue';
 import { getAllProducts } from '@/app/actions/productActions';
 import { formatPrice } from '@/lib/formatPrice';
+import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
 import { Tag, ShieldCheck, Truck, MessageCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export const revalidate = 300;
@@ -28,34 +29,40 @@ export const metadata: Metadata = {
 export default async function PricingPage() {
   const dbProductsRaw = await getAllProducts(false);
   const products = (dbProductsRaw && dbProductsRaw.length > 0)
-    ? dbProductsRaw.map((p: any) => ({
-        id: p.id,
-        name: p.name,
-        slug: p.slug,
-        category: p.category,
-        categoryLabel: p.categoryLabel || 'Boutique Collection',
-        tagline: p.tagline || '',
-        price: Math.round(Number(p.price)),
-        originalPrice: p.originalPrice ? Math.round(Number(p.originalPrice)) : null,
-        inStock: p.inStock ?? true,
-        featuredImage: p.featuredImage,
-        piecesIncluded: Array.isArray(p.piecesIncluded)
-          ? p.piecesIncluded.map((pi: any) => (typeof pi === 'string' ? pi : pi.text))
-          : [],
-      }))
-    : PRODUCTS.map((p) => ({
-        id: p.id,
-        name: p.name,
-        slug: p.slug,
-        category: p.category,
-        categoryLabel: p.categoryLabel,
-        tagline: p.tagline,
-        price: Math.round(p.price),
-        originalPrice: p.originalPrice ? Math.round(p.originalPrice) : null,
-        inStock: p.inStock ?? true,
-        featuredImage: p.featuredImage,
-        piecesIncluded: p.piecesIncluded || [],
-      }));
+    ? dbProductsRaw.map((p: any) => {
+        const pricing = resolveCanonicalProductPricing(p);
+        return {
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          category: p.category,
+          categoryLabel: p.categoryLabel || 'Boutique Collection',
+          tagline: p.tagline || '',
+          price: pricing.sellingPrice,
+          originalPrice: pricing.comparePrice,
+          inStock: isProductAvailable(p),
+          featuredImage: p.featuredImage,
+          piecesIncluded: Array.isArray(p.piecesIncluded)
+            ? p.piecesIncluded.map((pi: any) => (typeof pi === 'string' ? pi : pi.text))
+            : [],
+        };
+      })
+    : PRODUCTS.map((p) => {
+        const pricing = resolveCanonicalProductPricing(p);
+        return {
+          id: p.id,
+          name: p.name,
+          slug: p.slug,
+          category: p.category,
+          categoryLabel: p.categoryLabel,
+          tagline: p.tagline,
+          price: pricing.sellingPrice,
+          originalPrice: pricing.comparePrice,
+          inStock: isProductAvailable(p),
+          featuredImage: p.featuredImage,
+          piecesIncluded: p.piecesIncluded || [],
+        };
+      });
 
   const pricingJsonLd = {
     '@context': 'https://schema.org',

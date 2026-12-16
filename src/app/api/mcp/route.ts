@@ -1,8 +1,30 @@
 import { NextResponse } from 'next/server';
-import { PRODUCTS, CATEGORIES } from '@/data/catalogue';
+import { PRODUCTS } from '@/data/catalogue';
 import { prisma } from '@/lib/db';
+import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export const dynamic = 'force-dynamic';
+
+async function loadPublicCatalog() {
+  try {
+    const dbProducts = await prisma.product.findMany({
+      where: { isHidden: false },
+      include: {
+        colorways: true,
+        details: true,
+        piecesIncluded: true,
+      },
+      orderBy: [{ featuredRank: 'asc' }, { createdAt: 'asc' }],
+    });
+    if (dbProducts && dbProducts.length > 0) {
+      return dbProducts;
+    }
+  } catch (err) {
+    console.warn('[/api/mcp] DB query failed, falling back to static catalogue:', err);
+  }
+  return PRODUCTS.filter((p) => !p.isHidden);
+}
 
 export async function OPTIONS() {
   return new NextResponse(null, {
@@ -21,7 +43,7 @@ export async function GET() {
     server: 'adorous-fashion-mcp-server',
     version: '1.0.0',
     capabilities: ['tools'],
-    endpoint: 'https://adorousfashion.store/api/mcp',
+    endpoint: `${STORE_CONFIG.siteUrl}/api/mcp`,
   }, {
     headers: {
       'Access-Control-Allow-Origin': '*',
@@ -32,7 +54,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { jsonrpc, id, method, params } = body;
+    const { id, method, params } = body;
 
     const corsHeaders = {
       'Access-Control-Allow-Origin': '*',
@@ -45,15 +67,8 @@ export async function POST(req: Request) {
         id,
         result: {
           protocolVersion: '2024-11-05',
-          capabilities: {
-            tools: {
-              listChanged: false,
-            },
-          },
-          serverInfo: {
-            name: 'adorous-fashion-mcp-server',
-            version: '1.0.0',
-          },
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: 'adorous-fashion-mcp-server', version: '1.0.0' },
         },
       }, { headers: corsHeaders });
     }
@@ -82,7 +97,7 @@ export async function POST(req: Request) {
             },
             {
               name: 'get_product_details',
-              description: 'Retrieve complete specifications, dimensions, colorways, in-stock status, and still-life photography for a product slug.',
+              description: 'Retrieve complete specifications, colorways, in-stock status, and pricing for a product slug.',
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -104,7 +119,7 @@ export async function POST(req: Request) {
             },
             {
               name: 'get_studio_contact',
-              description: 'Retrieve official Adorous Fashion customer care WhatsApp, phone, email, and studio address.',
+              description: 'Retrieve official Adorous Fashion customer care WhatsApp, phone, email, and boutique location.',
               inputSchema: { type: 'object', properties: {} },
             },
           ],
@@ -121,7 +136,7 @@ export async function POST(req: Request) {
         const category = args.category;
         const maxPrice = args.maxPrice ? Number(args.maxPrice) : undefined;
 
-        let results = PRODUCTS.filter((p) => !p.isHidden);
+        let results = await loadPublicCatalog();
         if (category && category !== 'all') {
           results = results.filter((p) => p.category.toLowerCase() === category.toLowerCase());
         }
@@ -129,13 +144,13 @@ export async function POST(req: Request) {
           results = results.filter(
             (p) =>
               p.name.toLowerCase().includes(query) ||
-              p.tagline.toLowerCase().includes(query) ||
-              p.description.toLowerCase().includes(query) ||
-              p.categoryLabel.toLowerCase().includes(query)
+              (p.tagline || '').toLowerCase().includes(query) ||
+              (p.description || '').toLowerCase().includes(query) ||
+              (p.categoryLabel || '').toLowerCase().includes(query)
           );
         }
         if (maxPrice !== undefined) {
-          results = results.filter((p) => p.price <= maxPrice);
+          results = results.filter((p) => resolveCanonicalProductPricing(p).sellingPrice <= maxPrice);
         }
 
         return NextResponse.json({
@@ -146,16 +161,21 @@ export async function POST(req: Request) {
               {
                 type: 'text',
                 text: JSON.stringify(
-                  results.slice(0, 10).map((p) => ({
-                    id: p.id,
-                    name: p.name,
-                    slug: p.slug,
-                    category: p.category,
-                    price: p.price,
-                    inStock: p.inStock,
-                    tagline: p.tagline,
-                    url: `https://adorousfashion.store/${p.category}/${p.slug}`,
-                  })),
+                  results.slice(0, 10).map((p) => {
+                    const pricing = resolveCanonicalProductPricing(p);
+                    return {
+                      id: p.id,
+                      name: p.name,
+                      slug: p.slug,
+                      category: p.category,
+                      price: pricing.sellingPrice,
+                      originalPrice: pricing.comparePrice,
+                      currency: 'BDT',
+                      inStock: isProductAvailable(p),
+                      tagline: p.tagline,
+                      url: `${STORE_CONFIG.siteUrl}/${p.category}/${p.slug}`,
+                    };
+                  }),
                   null,
                   2
                 ),
@@ -166,7 +186,8 @@ export async function POST(req: Request) {
       }
 
       if (toolName === 'get_product_details') {
-        const p = PRODUCTS.find((prod) => prod.slug === args.slug);
+        const catalog = await loadPublicCatalog();
+        const p = catalog.find((prod) => prod.slug === args.slug);
         if (!p) {
           return NextResponse.json({
             jsonrpc: '2.0',
@@ -174,6 +195,7 @@ export async function POST(req: Request) {
             error: { code: -32602, message: `Product '${args.slug}' not found` },
           }, { headers: corsHeaders });
         }
+        const pricing = resolveCanonicalProductPricing(p);
         return NextResponse.json({
           jsonrpc: '2.0',
           id,
@@ -186,15 +208,23 @@ export async function POST(req: Request) {
                     name: p.name,
                     slug: p.slug,
                     category: p.category,
-                    price: p.price,
-                    originalPrice: p.originalPrice,
-                    inStock: p.inStock,
+                    price: pricing.sellingPrice,
+                    originalPrice: pricing.comparePrice,
+                    currency: 'BDT',
+                    inStock: isProductAvailable(p),
                     description: p.description,
-                    details: p.details,
-                    piecesIncluded: p.piecesIncluded,
-                    colorways: p.colorways,
+                    details: Array.isArray(p.details)
+                      ? p.details.map((d: any) => (typeof d === 'string' ? d : d.text))
+                      : [],
+                    piecesIncluded: Array.isArray(p.piecesIncluded)
+                      ? p.piecesIncluded.map((pi: any) => (typeof pi === 'string' ? pi : pi.text))
+                      : [],
+                    colorways: (p.colorways || []).map((c: any) => ({
+                      name: c.name,
+                      inStock: c.inStock ?? true,
+                    })),
                     sizes: p.sizes,
-                    url: `https://adorousfashion.store/${p.category}/${p.slug}`,
+                    url: `${STORE_CONFIG.siteUrl}/${p.category}/${p.slug}`,
                   },
                   null,
                   2
@@ -219,11 +249,12 @@ export async function POST(req: Request) {
                   {
                     destination: args.district,
                     region: isDhaka ? 'Inside Dhaka Metro' : 'Outside Dhaka (All 64 Districts)',
-                    shippingFee: isDhaka ? 80 : 130,
+                    shippingFee: isDhaka ? STORE_CONFIG.delivery.dhakaFee : STORE_CONFIG.delivery.outsideDhakaFee,
+                    freeDeliveryThreshold: STORE_CONFIG.delivery.freeDeliveryThreshold,
                     currency: 'BDT',
-                    deliveryEstimate: isDhaka ? '1–2 business days' : '2–4 business days',
-                    paymentMethod: 'Cash on Delivery (Pay on Hand)',
-                    verification: 'Required via WhatsApp before parcel dispatch',
+                    deliveryEstimate: isDhaka ? STORE_CONFIG.delivery.dhakaDays : STORE_CONFIG.delivery.outsideDhakaDays,
+                    paymentMethods: STORE_CONFIG.payments.accepted,
+                    verification: 'Confirmed via WhatsApp before parcel dispatch',
                   },
                   null,
                   2
@@ -244,14 +275,14 @@ export async function POST(req: Request) {
                 type: 'text',
                 text: JSON.stringify(
                   {
-                    brand: 'Adorous Fashion',
-                    phone: '+8801577731381',
-                    telLink: 'tel:+8801577731381',
-                    whatsapp: 'https://wa.me/8801577731381',
-                    email: 'support@adorousfashion.store',
-                    studioLocation: 'Rajshahi, Bangladesh',
-                    serviceCoverage: 'Nationwide (all 64 districts)',
-                    operatingHours: '10:00 AM - 10:00 PM BST',
+                    brand: STORE_CONFIG.brandName,
+                    phone: STORE_CONFIG.contact.phoneE164,
+                    telLink: `tel:${STORE_CONFIG.contact.phoneE164}`,
+                    whatsapp: STORE_CONFIG.contact.whatsappUrl,
+                    email: STORE_CONFIG.contact.email,
+                    location: STORE_CONFIG.location.fullDisplay,
+                    serviceCoverage: STORE_CONFIG.delivery.coverage,
+                    operatingHours: STORE_CONFIG.contact.hours,
                   },
                   null,
                   2
