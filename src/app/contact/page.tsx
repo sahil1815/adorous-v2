@@ -156,10 +156,11 @@ export default function ContactPage() {
               <form onSubmit={handleSubmit} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-ink font-medium">
+                    <label htmlFor="contact-name" className="block text-ink font-medium">
                       Your Name <span className="text-red-500">*</span>
                     </label>
                     <input
+                      id="contact-name"
                       type="text"
                       required
                       value={name}
@@ -170,10 +171,11 @@ export default function ContactPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="block text-ink font-medium">
+                    <label htmlFor="contact-phone" className="block text-ink font-medium">
                       Mobile Number (WhatsApp) <span className="text-red-500">*</span>
                     </label>
                     <input
+                      id="contact-phone"
                       type="tel"
                       required
                       value={phone}
@@ -185,10 +187,11 @@ export default function ContactPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-ink font-medium">
+                  <label htmlFor="contact-subject" className="block text-ink font-medium">
                     Topic of Inquiry <span className="text-red-500">*</span>
                   </label>
                   <select
+                    id="contact-subject"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-sand/30 border border-line text-ink focus:outline-none focus:border-gold rounded-xs cursor-pointer"
@@ -203,10 +206,11 @@ export default function ContactPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-ink font-medium">
+                  <label htmlFor="contact-message" className="block text-ink font-medium">
                     Message / Outfit Details <span className="text-red-500">*</span>
                   </label>
                   <textarea
+                    id="contact-message"
                     required
                     rows={4}
                     value={message}

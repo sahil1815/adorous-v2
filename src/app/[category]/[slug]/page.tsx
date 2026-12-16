@@ -113,53 +113,74 @@ export default async function ProductPage({ params }: ProductPageProps) {
     seoKeywords: productDb.seoKeywords ? productDb.seoKeywords.split(',') : []
   };
 
-  // Find 3-4 cross-category pairings for the "Pairs Well With" section (targeted query)
-  let pairsWellWith: Product[] = [];
-  try {
-    const pairingsDb = await prisma.product.findMany({
-      where: {
-        category: { not: product.category },
-        isHidden: false,
-        id: { not: product.id },
-      },
-      take: 4,
-      include: {
-        colorways: true,
-        galleryImages: true,
-        details: true,
-        piecesIncluded: true,
-      },
-      orderBy: { featuredRank: 'asc' },
-    });
-
-    pairsWellWith = pairingsDb.map((p) => ({
-      ...p,
-      category: p.category as ProductCategory,
-      sizes: Array.isArray((p as any).sizes) ? ((p as any).sizes as string[]) : [],
-      description: p.description ?? '',
-      tagline: p.tagline ?? '',
-      originalPrice: p.originalPrice ?? undefined,
-      discountEnabled: (p as any).discountEnabled !== false,
-      featuredRank: p.featuredRank ?? 999,
-      details: p.details.map((d: any) => d.text),
-      piecesIncluded: p.piecesIncluded.map((pi: any) => pi.text),
-      galleryImages: p.galleryImages.map((gi: any) => gi.url),
-      seoKeywords: p.seoKeywords ? p.seoKeywords.split(',') : [],
-      colorways: (p.colorways || []).map((cw: any) => ({
-        id: cw.colorId || cw.id,
-        name: cw.name,
-        hex: cw.hex,
-        inStock: cw.inStock ?? true,
-        image: cw.image || null,
-      })),
-    }));
-  } catch {
-    pairsWellWith = PRODUCTS.filter((p) => p.category !== product.category && p.id !== product.id).slice(0, 4);
-  }
-
   // Dynamic stock, expiration, and real verified review aggregation
-  const isInStock = (product.inStock ?? true) && (product.stockQty === null || product.stockQty === undefined || product.stockQty > 0);
+  const isInStock = isProductAvailable(product);
   const nextYear = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+  // Similar / Pairing recommendations:
+  // If sold out, prioritize same-category IN-STOCK alternatives so shoppers see immediate replacements.
+  let pairsWellWith: Product[] = [];
+  const mapRecommendation = (p: any): Product => ({
+    ...p,
+    category: p.category as ProductCategory,
+    sizes: Array.isArray(p.sizes) ? (p.sizes as string[]) : [],
+    description: p.description ?? '',
+    tagline: p.tagline ?? '',
+    originalPrice: p.originalPrice ?? undefined,
+    discountEnabled: p.discountEnabled !== false,
+    featuredRank: p.featuredRank ?? 999,
+    details: (p.details || []).map((d: any) => (typeof d === 'string' ? d : d.text)),
+    piecesIncluded: (p.piecesIncluded || []).map((pi: any) => (typeof pi === 'string' ? pi : pi.text)),
+    galleryImages: (p.galleryImages || []).map((gi: any) => (typeof gi === 'string' ? gi : gi.url)),
+    seoKeywords: p.seoKeywords
+      ? (typeof p.seoKeywords === 'string' ? p.seoKeywords.split(',') : p.seoKeywords)
+      : [],
+    colorways: (p.colorways || []).map((cw: any) => ({
+      id: cw.colorId || cw.id,
+      name: cw.name,
+      hex: cw.hex,
+      inStock: cw.inStock ?? true,
+      image: cw.image || null,
+    })),
+  });
+
+  try {
+    if (!isInStock) {
+      const sameCategoryInStock = await prisma.product.findMany({
+        where: {
+          category: product.category,
+          isHidden: false,
+          inStock: true,
+          id: { not: product.id },
+          OR: [{ stockQty: null }, { stockQty: { gt: 0 } }],
+        },
+        take: 4,
+        include: { colorways: true, galleryImages: true, details: true, piecesIncluded: true },
+        orderBy: { featuredRank: 'asc' },
+      });
+      pairsWellWith = sameCategoryInStock.map(mapRecommendation);
+    }
+
+    if (pairsWellWith.length < 4) {
+      const excludeIds = [product.id, ...pairsWellWith.map((x) => x.id)];
+      const crossCategory = await prisma.product.findMany({
+        where: {
+          category: { not: product.category },
+          isHidden: false,
+          inStock: true,
+          id: { notIn: excludeIds },
+        },
+        take: 4 - pairsWellWith.length,
+        include: { colorways: true, galleryImages: true, details: true, piecesIncluded: true },
+        orderBy: { featuredRank: 'asc' },
+      });
+      pairsWellWith = [...pairsWellWith, ...crossCategory.map(mapRecommendation)];
+    }
+  } catch {
+    pairsWellWith = PRODUCTS.filter(
+      (p) => (isInStock ? p.category !== product.category : p.category === product.category && isProductAvailable(p)) && p.id !== product.id
+    ).slice(0, 4);
+  }
   const productReviews = await getApprovedProductReviews(product.id);
   const reviewCount = productReviews.length;
   const avgRating = reviewCount > 0

@@ -28,7 +28,7 @@ const EXPLORE_ALL_LINKS = [
   { name: "Ladies' Bags", href: '/bags' },
   { name: 'Churi (Bangles)', href: '/churi' },
   { name: 'Earrings', href: '/earrings' },
-  { name: 'More', href: '/more' },
+  { name: 'Lifestyle & More', href: '/more' },
 ];
 
 const EDITORIAL_LINKS = [

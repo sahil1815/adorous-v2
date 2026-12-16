@@ -10,7 +10,7 @@ import { useOrders } from '@/context/OrdersContext';
 import { useReviews, isReviewForProduct } from '@/context/ReviewsContext';
 import ProductCard from '@/components/ui/ProductCard';
 import { isProductOutOfStock } from '@/lib/productStock';
-import { canUseNextImage } from '@/lib/imageOptimization';
+import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import { ChevronDown, Truck, MessageCircle } from 'lucide-react';
 
 interface CategoryPageClientProps {
@@ -170,7 +170,7 @@ export default function CategoryPageClient({
       <section className="relative border-b border-line bg-[#F5F2EA] overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 md:py-16">
           {/* Breadcrumbs */}
-          <nav className="flex items-center space-x-2 text-xs text-text-muted mb-4 tracking-wider uppercase">
+          <nav aria-label="Breadcrumb" className="flex items-center space-x-2 text-xs text-text-muted mb-4 tracking-wider uppercase">
             <Link href="/" className="hover:text-ink transition-colors">Home</Link>
             <span>/</span>
             <span className="text-ink font-medium">{categoryName}</span>
@@ -204,22 +204,25 @@ export default function CategoryPageClient({
             {/* Editorial Still-Life Thumbnail Showcase */}
             <div className="lg:col-span-5 relative">
               <div className="relative aspect-[16/9] sm:aspect-[21/9] lg:aspect-[4/3] rounded-[2px] overflow-hidden border border-line shadow-sm bg-stone">
-                {!canUseNextImage(categoryImage) ? (
-                  <img
-                    src={categoryImage}
-                    alt={`${categoryName} Still Life`}
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  <Image
-                    src={categoryImage}
-                    alt={`${categoryName} Still Life`}
-                    fill
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 40vw"
-                    className="object-cover object-center"
-                  />
-                )}
+                {(() => {
+                  const safeCategoryImage = getDisplayImageUrl(categoryImage);
+                  return !canUseNextImage(safeCategoryImage) ? (
+                    <img
+                      src={safeCategoryImage}
+                      alt={`${categoryName} Still Life`}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <Image
+                      src={safeCategoryImage}
+                      alt={`${categoryName} Still Life`}
+                      fill
+                      priority
+                      sizes="(max-width: 1024px) 100vw, 40vw"
+                      className="object-cover object-center"
+                    />
+                  );
+                })()}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent" />
                 <div className="absolute bottom-3 left-3 right-3 text-white text-[11px] font-medium tracking-wider flex items-center justify-between">
                   <span>Adorous Still Life Studio</span>

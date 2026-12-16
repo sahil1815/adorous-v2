@@ -17,7 +17,7 @@ export default function Footer() {
             <div className="w-10 h-10 rounded-full bg-paper border border-gold/40 flex items-center justify-center text-gold-deep">
               <ShieldCheck className="w-5 h-5" />
             </div>
-            <h4 className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">Cash on Delivery</h4>
+            <p className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">Cash on Delivery</p>
             <p className="text-xs text-ink leading-relaxed px-2">Pay when your parcel arrives in hand across all 64 districts.</p>
           </div>
 
@@ -25,7 +25,7 @@ export default function Footer() {
             <div className="w-10 h-10 rounded-full bg-paper border border-gold/40 flex items-center justify-center text-gold-deep">
               <Truck className="w-5 h-5" />
             </div>
-            <h4 className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">Fast Dispatch</h4>
+            <p className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">Fast Dispatch</p>
             <p className="text-xs text-ink leading-relaxed px-2">Dhaka: {STORE_CONFIG.delivery.dhakaDays} (৳{STORE_CONFIG.delivery.dhakaFee}) · Outside Dhaka: {STORE_CONFIG.delivery.outsideDhakaDays} (৳{STORE_CONFIG.delivery.outsideDhakaFee}) · Free over ৳2,000.</p>
           </div>
 
@@ -33,7 +33,7 @@ export default function Footer() {
             <div className="w-10 h-10 rounded-full bg-paper border border-gold/40 flex items-center justify-center text-gold-deep">
               <MessageCircle className="w-5 h-5 text-whatsapp" />
             </div>
-            <h4 className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">WhatsApp Confirmation</h4>
+            <p className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">WhatsApp Confirmation</p>
             <p className="text-xs text-ink leading-relaxed px-2">Direct personal confirmation before any order ships.</p>
           </div>
 
@@ -41,7 +41,7 @@ export default function Footer() {
             <div className="w-10 h-10 rounded-full bg-paper border border-gold/40 flex items-center justify-center text-gold-deep">
               <RotateCcw className="w-5 h-5" />
             </div>
-            <h4 className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">7-Day Exchange</h4>
+            <p className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">7-Day Exchange</p>
             <p className="text-xs text-ink leading-relaxed px-2">Hassle-free size and style exchange for complete peace of mind.</p>
           </div>
         </div>
@@ -107,9 +107,9 @@ export default function Footer() {
 
           {/* Categories Col */}
           <div className="md:col-span-3 space-y-4">
-            <h5 className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
+            <p className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
               The Collections
-            </h5>
+            </p>
             <ul className="space-y-3 text-xs text-ink">
               <li>
                 <Link href="/shop" className="hover:text-gold-deep transition-colors">
@@ -133,9 +133,9 @@ export default function Footer() {
 
           {/* Client Care & Legal Col */}
           <div className="md:col-span-2 space-y-4">
-            <h5 className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
-              Client Care & Legal
-            </h5>
+            <p className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
+              Client Care &amp; Legal
+            </p>
             <ul className="space-y-2.5 text-xs text-ink">
               <li>
                 <Link href="/pricing" className="hover:text-gold-deep transition-colors font-semibold text-gold-deep">
@@ -192,9 +192,9 @@ export default function Footer() {
 
           {/* VIP Drop Broadcast Col */}
           <div className="md:col-span-3 space-y-4">
-            <h5 className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
+            <p className="font-serif text-[13px] tracking-[0.15em] uppercase text-ink font-semibold">
               The Private Drop List
-            </h5>
+            </p>
             <p className="text-xs text-ink leading-relaxed">
               Receive private notifications when a new collection drops before public release.
             </p>

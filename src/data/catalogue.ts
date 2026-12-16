@@ -64,10 +64,10 @@ export const CATEGORIES = [
   },
   {
     slug: "more",
-    name: "More",
-    count: "1 Design",
+    name: "Lifestyle & More",
+    count: "2 Designs",
     image: "https://cdn.shopify.com/s/files/1/0693/0402/5136/files/PINK-CART.png?v=1784728682",
-    blurb: "Curated lifestyle essentials, UV-blocking designer umbrellas, and artisanal keepsakes.",
+    blurb: "Compact UV-protective umbrellas, ambient bedside lamps, and practical lifestyle items.",
   },
 ];
 

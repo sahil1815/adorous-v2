@@ -1,3 +1,5 @@
+import { STORE_CONFIG } from '@/lib/storeConfig';
+
 const ALLOWED_REMOTE_HOSTS = new Set([
   'ik.imagekit.io',
   'imagekit.io',
@@ -10,10 +12,10 @@ const ALLOWED_REMOTE_HOSTS = new Set([
 
 /**
  * Returns true if the image source can be safely served through next/image
- * (relative local path or one of the remotePatterns configured in next.config.mjs).
+ * (relative non-API local path or one of the remotePatterns configured in next.config.mjs).
  */
 export function canUseNextImage(src?: string | null): boolean {
-  if (!src || src.startsWith('data:') || src.startsWith('blob:')) {
+  if (!src || src.startsWith('data:') || src.startsWith('blob:') || src.startsWith('/api/')) {
     return false;
   }
   if (src.startsWith('/')) {
@@ -27,4 +29,52 @@ export function canUseNextImage(src?: string | null): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Converts a relative or .heic Shopify URL into an SEO-safe, non-HEIC absolute URL
+ * (JPEG/PNG/WebP/AVIF) suitable for Open Graph, JSON-LD, sitemaps, and product feeds.
+ */
+export function getSeoSafeImageUrl(rawUrl?: string | null, baseUrl: string = STORE_CONFIG.siteUrl): string {
+  if (!rawUrl || !rawUrl.trim()) {
+    return STORE_CONFIG.defaultOgImage.url;
+  }
+  const trimmed = rawUrl.trim();
+  const abs =
+    trimmed.startsWith('http://') || trimmed.startsWith('https://')
+      ? trimmed
+      : `${baseUrl.replace(/\/$/, '')}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+
+  if (abs.toLowerCase().includes('.heic')) {
+    try {
+      const parsed = new URL(abs);
+      if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
+        const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
+        return `${baseUrl.replace(/\/$/, '')}/api/media/image.jpg?u=${encodeURIComponent(cleanShopify)}`;
+      }
+    } catch {}
+  }
+
+  return abs;
+}
+
+/**
+ * Normalizes a product or category image URL for browser rendering so .heic
+ * Shopify URLs always serve as optimized JPEG via /api/media/image.jpg.
+ */
+export function getDisplayImageUrl(rawUrl?: string | null): string {
+  if (!rawUrl || !rawUrl.trim()) {
+    return '/images/hero/hero-still-life.jpg';
+  }
+  const trimmed = rawUrl.trim();
+  if (trimmed.toLowerCase().includes('.heic')) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
+        const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
+        return `/api/media/image.jpg?u=${encodeURIComponent(cleanShopify)}`;
+      }
+    } catch {}
+  }
+  return trimmed;
 }

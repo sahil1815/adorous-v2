@@ -1,8 +1,7 @@
-'use client';
-
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
-import { ChevronDown, MessageCircle, HelpCircle, ShieldCheck, Truck, RotateCcw, Gem } from 'lucide-react';
+import { ChevronDown, MessageCircle, ShieldCheck, Truck, RotateCcw, Gem } from 'lucide-react';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 interface FaqItem {
   question: string;
@@ -11,136 +10,92 @@ interface FaqItem {
 
 interface FaqCategory {
   category: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   items: FaqItem[];
 }
 
 const FAQ_DATA: FaqCategory[] = [
   {
-    category: 'Cash on Delivery & Ordering',
+    category: 'Cash on Delivery & Advance Payment',
     icon: ShieldCheck,
     items: [
       {
-        question: 'Do I have to pay any bKash advance before delivery?',
+        question: 'Do I have to pay any advance via bKash or Nagad before delivery?',
+        answer: `No. Cash on Delivery (COD) across all 64 districts in Bangladesh requires zero advance payment for standard orders. You pay 100% of your bill to the courier delivery agent when the parcel arrives. If you prefer digital payment, bKash and Nagad are also accepted.`,
+      },
+      {
+        question: 'Can I check the parcel before paying the delivery rider?',
         answer:
-          'No! Cash on Delivery (COD) across all 64 districts requires zero advance payment for standard orders. You pay 100% of your bill directly to the courier delivery agent when the parcel reaches your doorstep.',
+          'Yes, you can inspect the exterior condition of the transit parcel, tamper-evident seal, and printed invoice before handing payment to the courier rider.',
+      },
+      {
+        question: 'Why does Adorous Fashion confirm orders via WhatsApp before dispatch?',
+        answer: `Pre-dispatch WhatsApp confirmation (${STORE_CONFIG.contact.phoneDisplay}) lets our team confirm your full address, area landmark, and selected churi size or color before handing the parcel to the courier, preventing delivery mistakes and delays.`,
       },
       {
         question: 'Can I place an order directly through WhatsApp?',
-        answer:
-          'Yes, absolutely. Every product detail page and cart view features an "Order via WhatsApp" button with pre-filled details. You can also chat directly with our Adorous desk at +880 15-7773-1381.',
-      },
-      {
-        question: 'Why does Adorous confirm orders via WhatsApp before dispatch?',
-        answer:
-          'To ensure swift, flawless delivery. Pre-dispatch WhatsApp confirmation allows our team to double-check your exact street address, apartment details, and size selection, eliminating incorrect deliveries and courier delays.',
+        answer: `Yes. Every product page and cart view has an "Order via WhatsApp" button with your selected items pre-filled, or you can message us directly at ${STORE_CONFIG.contact.phoneDisplay}.`,
       },
     ],
   },
   {
-    category: 'Delivery & Shipping Charges',
+    category: 'Delivery Outside Dhaka & Shipping Fees',
     icon: Truck,
     items: [
       {
-        question: 'What are the courier delivery charges?',
-        answer:
-          'We offer flat-rate transparent delivery: ৳80 within Dhaka, and ৳130 for all other districts across Bangladesh. Furthermore, all orders of ৳2,000 and above qualify for 100% Complimentary Free Delivery.',
+        question: 'How does delivery outside Dhaka work, and what are the fees and timelines?',
+        answer: `We deliver to all 64 districts across Bangladesh via ${STORE_CONFIG.delivery.couriers.join(' and ')}. Inside Dhaka: ৳${STORE_CONFIG.delivery.dhakaFee} flat fee (${STORE_CONFIG.delivery.dhakaDays}). Outside Dhaka (all other 63 districts): ৳${STORE_CONFIG.delivery.outsideDhakaFee} flat fee (${STORE_CONFIG.delivery.outsideDhakaDays}). Orders of ৳${STORE_CONFIG.delivery.freeDeliveryThreshold.toLocaleString()} and above qualify for free delivery nationwide.`,
       },
       {
-        question: 'How long does delivery take?',
-        answer:
-          'Orders within Dhaka arrive in 24 to 48 hours. Deliveries to district sadars and upazilas across Bangladesh arrive within 48 to 72 hours via our express courier delivery partners.',
-      },
-      {
-        question: 'Can I inspect the parcel before paying the courier rider?',
-        answer:
-          'Yes. You are fully entitled to inspect the exterior condition of the transit carton, security tamper-evident seals, and invoice before handing payment to the rider.',
+        question: 'Is there a minimum order for free delivery?',
+        answer: `Yes — orders with a subtotal of ৳${STORE_CONFIG.delivery.freeDeliveryThreshold.toLocaleString()} or above automatically receive complimentary free delivery anywhere in Bangladesh.`,
       },
     ],
   },
   {
-    category: 'Churi Sizing & 7-Day Exchange',
+    category: '7-Day Exchange Steps & Churi Sizing',
     icon: RotateCcw,
     items: [
       {
-        question: 'What if my Churi (bangle) size does not fit?',
-        answer:
-          'We offer a 7-day doorstep size exchange across Bangladesh. If your bangles are too snug or loose, message our WhatsApp desk within 7 days. Our courier delivers your replacement size and collects the original at your door.',
+        question: 'What are the steps for a 7-day size or style exchange?',
+        answer: `1) Message our WhatsApp desk at ${STORE_CONFIG.contact.phoneDisplay} within 7 calendar days of delivery with your Order ID and requested size or piece. 2) Keep the item unworn in its original packaging with tags intact. 3) Our team confirms replacement stock and dispatches a courier exchange — the rider delivers the replacement and collects the original item at your door. Transit damage or manufacturing defects are replaced at zero cost.`,
       },
       {
-        question: 'How do I choose between sizes 2-4, 2-6, and 2-8?',
+        question: 'How do I choose between churi sizes 2-4, 2-6, and 2-8?',
         answer:
-          'Because bangles are rigid and slide over the hand knuckles, measure the widest part of your hand knuckles with your fingers pinched together. Size 2-4 fits petite hands (7.0"–7.5" circumference), 2-6 is the standard size for ~70% of Bangladeshi women (7.5"–8.0"), and 2-8 provides comfort for wider hands (8.0"–8.5").',
+          'Rigid bangles slide over the hand knuckles, not the wrist. Bring your thumb and little finger together, wrap a string or measuring tape around the widest part of your knuckles, and compare against a ruler: 2-4 (57 mm diameter / 7.0"–7.5" knuckle circumference) fits petite hands, 2-6 (60 mm / 7.5"–8.0") is the standard fit (~70% of Bangladeshi women), and 2-8 (64 mm / 8.0"–8.5") offers a wider fit.',
       },
     ],
   },
   {
-    category: 'Quality & Jewelry Care',
+    category: 'Warranty & Jewelry Care in Humid Weather',
     icon: Gem,
     items: [
       {
-        question: 'আপনাদের কি ৬ মাসের গ্যারান্টি আছে? / Do you offer an official 6-Month Guarantee?',
-        answer:
-          'হ্যাঁ, নিশ্চয়ই! প্রতিটি অ্যাডোরেবল জুয়েলারিতে রয়েছে আমাদের অফিসিয়াল ৬ মাসের গ্যারান্টি (6-Month Official Atelier Guarantee)। এর আওতায় অন্তর্ভুক্ত: (১) কালার ও প্লেটিং স্থায়িত্ব—স্বাভাবিক ব্যবহারে ৬ মাসের মধ্যে কালার ফেইড হলে ফ্রি এক্সচেঞ্জ বা পলিশিং; (২) পাথর সেটিং সুরক্ষা—ফিটিং বা ম্যানুফ্যাকচারিং ত্রুটির কারণে পাথর আলগা হলে ফ্রি রিপেয়ার বা পিস রিপ্লেসমেন্ট। ক্লেইম করতে শুধুমাত্র আপনার অর্ডার আইডি ও সমস্যাযুক্ত অংশের ছবি আমাদের হোয়াটসঅ্যাপে (+8801577731381) পাঠালেই ডোরস্টেপ সমাধান পাবেন।',
+        question: 'What warranty do jewelry, churi, earrings, and bags carry?',
+        answer: `Jewelry sets, churi, and earrings carry a 6-month warranty covering plating color longevity and stone setting under normal wear. Ladies' bags carry a 1-year quality guarantee covering stitching, zippers, and metal hardware against manufacturing defects. To claim, send your Order ID and a clear photo of the issue to WhatsApp ${STORE_CONFIG.contact.phoneDisplay}.`,
       },
       {
-        question: 'Will the antique gold-tone finish last in Bangladesh humidity?',
+        question: 'How do I prevent tarnish on plated jewelry in Bangladesh’s humid weather?',
         answer:
-          'Our brass and alloy pieces are finished with a rich antique gold-tone polish and sealed with a skin-gentle protective coat formulated to help resist oxidation in South Asian festive and humid conditions. To maintain eternal luster, avoid direct spray of perfumes, alcohol sanitizers, and water.',
+          'Apply perfume, hairspray, lotion, and body mist before putting on your jewelry, and wait until skin is dry. Wipe each piece gently with a soft dry cloth after wear to remove sweat and humidity, then store it in a dry pouch or box away from bathroom moisture.',
       },
       {
-        question: 'How should I store and care for my accessories?',
+        question: 'Why does Adorous Fashion only use still-life photography without human models?',
         answer:
-          'Always store each piece in the micro-suede velvet dust pouch provided inside your rigid keepsake box. Keep away from direct spray of perfumes, hairsprays, and moisture to ensure lifelong brilliance.',
-      },
-      {
-        question: 'Why does Adorous only photograph pieces in still life without human models?',
-        answer:
-          'We believe in the sovereign dignity of our products. By photographing exclusively on warm limestone plinths, velvet neckforms, and keepsake trays, we let the uncut polki, intricate filigree, and lush velvet speak clearly without the distraction of human models.',
+          'We photograph every piece exclusively on warm stone plinths, velvet display forms, and keepsake trays so you can inspect the exact finish, stone work, and proportions without visual distraction — with zero human models or faces anywhere on the site.',
       },
     ],
   },
 ];
 
 export default function FaqPage() {
-  const [openItems, setOpenItems] = useState<{ [key: string]: boolean }>({
-    'Cash on Delivery & Ordering-0': true,
-    'Delivery & Shipping Charges-0': true,
-    'Quality & Jewelry Care-0': true,
-  });
-
-  const toggleItem = (category: string, idx: number) => {
-    const key = `${category}-${idx}`;
-    setOpenItems((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  };
-
-  const allFaqItems = FAQ_DATA.flatMap((cat) => cat.items);
-  const faqJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: allFaqItems.map((item) => ({
-      '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: item.answer,
-      },
-    })),
-  };
-
   return (
     <div className="bg-paper min-h-screen">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
-      />
       {/* Header */}
       <section className="border-b border-line bg-[#F7F5EE] py-12 sm:py-16">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center space-y-3">
-          <nav className="flex items-center justify-center space-x-2 text-xs text-text-muted tracking-wider uppercase mb-2">
+          <nav aria-label="Breadcrumb" className="flex items-center justify-center space-x-2 text-xs text-text-muted tracking-wider uppercase mb-2">
             <Link href="/" className="hover:text-ink transition-colors">Home</Link>
             <span>/</span>
             <span className="text-ink font-medium">FAQ</span>
@@ -152,12 +107,12 @@ export default function FaqPage() {
             Frequently Asked Questions
           </h1>
           <p className="text-xs sm:text-sm text-text-muted max-w-xl mx-auto leading-relaxed">
-            Everything you need to know about our Cash on Delivery process, nationwide delivery, sizing, and quality standards.
+            Direct answers on Cash on Delivery, shipping fees, parcel checks, 7-day exchange steps, warranty coverage, and caring for plated jewelry in Bangladesh.
           </p>
         </div>
       </section>
 
-      {/* Main FAQ Accordions */}
+      {/* Main FAQ Accordions (SSR native <details> — all answers visible in HTML without JS) */}
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12">
         {FAQ_DATA.map((catGroup) => {
           const IconComponent = catGroup.icon;
@@ -173,31 +128,17 @@ export default function FaqPage() {
               </div>
 
               <div className="divide-y divide-line border border-line bg-sand/20 rounded-xs">
-                {catGroup.items.map((item, idx) => {
-                  const key = `${catGroup.category}-${idx}`;
-                  const isOpen = !!openItems[key];
-
-                  return (
-                    <div key={idx} className="transition-colors">
-                      <button
-                        type="button"
-                        onClick={() => toggleItem(catGroup.category, idx)}
-                        className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 text-xs sm:text-sm font-medium text-ink hover:text-gold-deep transition-colors"
-                      >
-                        <span>{item.question}</span>
-                        <ChevronDown
-                          className={`w-4 h-4 text-text-muted shrink-0 transition-transform duration-200 ${
-                            isOpen ? 'rotate-180 text-gold-deep' : ''
-                          }`}
-                        />
-                      </button>
-
-                      <div className={`px-4 pb-4 sm:px-5 sm:pb-5 text-xs text-text-muted leading-relaxed pt-0 ${isOpen ? 'block' : 'hidden'}`}>
-                        <p>{item.answer}</p>
-                      </div>
+                {catGroup.items.map((item, idx) => (
+                  <details key={idx} open className="group transition-colors">
+                    <summary className="list-none cursor-pointer w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 text-xs sm:text-sm font-medium text-ink hover:text-gold-deep transition-colors">
+                      <span>{item.question}</span>
+                      <ChevronDown className="w-4 h-4 text-text-muted shrink-0 transition-transform duration-200 group-open:rotate-180 group-open:text-gold-deep" />
+                    </summary>
+                    <div className="px-4 pb-4 sm:px-5 sm:pb-5 text-xs text-text-muted leading-relaxed pt-0">
+                      <p>{item.answer}</p>
                     </div>
-                  );
-                })}
+                  </details>
+                ))}
               </div>
             </section>
           );
@@ -205,14 +146,18 @@ export default function FaqPage() {
 
         {/* Still Have Questions? */}
         <div className="pt-8 border-t border-line text-center space-y-4 p-8 bg-[#FAF7F0] border border-line rounded-xs">
-          <h3 className="font-serif text-xl sm:text-2xl text-ink">
-            Still Have an Unanswered Question?
-          </h3>
+          <h2 className="font-serif text-xl sm:text-2xl text-ink">
+            Still Have a Question?
+          </h2>
           <p className="text-xs text-text-muted max-w-md mx-auto">
-            Our Adorous Fashion stylists are available daily on WhatsApp to answer any queries about sizing, fabric matching, or custom gifting.
+            Message our team on WhatsApp ({STORE_CONFIG.contact.phoneDisplay}) or email{' '}
+            <a href={`mailto:${STORE_CONFIG.contact.email}`} className="underline text-gold-deep">
+              {STORE_CONFIG.contact.email}
+            </a>{' '}
+            for sizing help or order updates.
           </p>
           <a
-            href="https://wa.me/8801577731381?text=Hello%20Adorous%20Fashion,%20I%20have%20a%20question."
+            href={`${STORE_CONFIG.contact.whatsappUrl}?text=Hello%20Adorous%20Fashion,%20I%20have%20a%20question.`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center space-x-2 px-6 py-3 bg-gold hover:bg-gold-light text-ink text-xs font-semibold uppercase tracking-wider rounded-xs transition-colors shadow-sm"

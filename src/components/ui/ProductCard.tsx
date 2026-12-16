@@ -11,7 +11,7 @@ import { useNewVisitorOffer } from '@/context/NewVisitorOfferContext';
 import { useInventory } from '@/context/InventoryContext';
 import { formatPrice } from '@/lib/formatPrice';
 import { isProductOutOfStock, isColorwayOutOfStock, isProductLowStock } from '@/lib/productStock';
-import { canUseNextImage } from '@/lib/imageOptimization';
+import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import { resolveCanonicalProductPricing } from '@/lib/productPricing';
 
 interface ProductCardProps {
@@ -95,9 +95,10 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
     ? `/${product.category}/${product.slug}?colour=${userSelectedColor.id}`
     : `/${product.category}/${product.slug}`;
 
-  const displayImage = (userSelectedColor
+  const rawDisplayImage = (userSelectedColor
     ? (userSelectedColor.image || product.featuredImage || '')
     : (product.featuredImage || defaultColor?.image || activeColor?.image || '')) || '/images/hero/hero-still-life.jpg';
+  const displayImage = getDisplayImageUrl(rawDisplayImage);
 
   return (
     <div className="group flex flex-col bg-paper border border-line/70 hover:border-gold/60 transition-all duration-300 w-full min-w-0 overflow-hidden">

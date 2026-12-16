@@ -86,21 +86,8 @@ const nextConfig = {
         ],
       },
       {
-        source: '/',
-        headers: [
-          {
-            key: 'Link',
-            value: '</llms.txt>; rel="describedby"; type="text/plain", </>; rel="alternate"; type="text/markdown"',
-          },
-        ],
-      },
-      {
         source: '/:path*',
         headers: [
-          {
-            key: 'Link',
-            value: '</llms.txt>; rel="describedby"; type="text/plain"',
-          },
           {
             key: 'Strict-Transport-Security',
             value: 'max-age=63072000; includeSubDomains; preload',

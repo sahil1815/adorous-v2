@@ -17,7 +17,7 @@ import { renderFormattedText } from '@/lib/formatText';
 import { formatPrice } from '@/lib/formatPrice';
 import { getProductPieceInfo } from '@/lib/productPieces';
 import { isProductOutOfStock } from '@/lib/productStock';
-import { canUseNextImage } from '@/lib/imageOptimization';
+import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import { resolveCanonicalProductPricing } from '@/lib/productPricing';
 import { event as trackFbEvent } from '@/lib/fpixel';
 import { trackViewItem } from '@/lib/gtag';
@@ -217,13 +217,15 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
 
 
-  // All unique photos across featured, gallery, and colorways
+  // All unique photos across featured, gallery, and colorways (normalized for browser JPEG/WebP delivery)
   const allDisplayImages = Array.from(
-    new Set([
-      product.featuredImage,
-      ...(product.galleryImages || []),
-      ...(product.colorways || []).map((c) => c.image).filter(Boolean) as string[],
-    ])
+    new Set(
+      [
+        product.featuredImage,
+        ...(product.galleryImages || []),
+        ...(product.colorways || []).map((c) => c.image).filter(Boolean) as string[],
+      ].map((u) => getDisplayImageUrl(u))
+    )
   );
 
   // Safeguard: Deduplicate highlight bullet points
@@ -680,17 +682,23 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   return (
     <div className="bg-paper min-h-screen pt-1 pb-24 sm:py-10">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation (Hidden on mobile for clean hero matching Screenshot 1) */}
-        <nav className="hidden sm:flex items-center space-x-2 text-xs text-text-muted mb-8 overflow-x-auto whitespace-nowrap max-w-full min-w-0">
-          <Link href="/" className="hover:text-ink transition-colors">Home</Link>
-          <span>/</span>
-          <Link href="/shop" className="hover:text-ink transition-colors">Explore All</Link>
-          <span>/</span>
-          <Link href={`/${product.category}`} className="hover:text-ink transition-colors">
-            {product.categoryLabel}
-          </Link>
-          <span>/</span>
-          <span className="text-ink font-medium">{product.name}</span>
+        {/* Accessible Breadcrumb Navigation (Visible on mobile & desktop, matches BreadcrumbList JSON-LD) */}
+        <nav aria-label="Breadcrumb" className="flex items-center text-xs text-text-muted mb-4 sm:mb-8 overflow-x-auto whitespace-nowrap max-w-full min-w-0">
+          <ol className="flex items-center space-x-2">
+            <li>
+              <Link href="/" className="hover:text-ink transition-colors">Home</Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li>
+              <Link href={`/${product.category}`} className="hover:text-ink transition-colors">
+                {product.categoryLabel}
+              </Link>
+            </li>
+            <li aria-hidden="true">/</li>
+            <li className="text-ink font-medium truncate" aria-current="page">
+              {product.name}
+            </li>
+          </ol>
         </nav>
 
         {/* Main PDP Grid */}

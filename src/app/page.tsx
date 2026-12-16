@@ -8,7 +8,7 @@ import { getLookbookSettings } from '@/app/actions/lookbookActions';
 import { getAllCategoryHeroSettings } from '@/app/actions/categoryHeroActions';
 import { Product, ProductCategory } from '@/types';
 import ProductCard from '@/components/ui/ProductCard';
-import { canUseNextImage } from '@/lib/imageOptimization';
+import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import {
   ArrowRight,
   ChevronRight,
@@ -340,7 +340,7 @@ export default async function HomePage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {CATEGORIES.map((category) => {
-              const displayImage = categoryHeroMap[category.slug]?.heroImage || category.image;
+              const displayImage = getDisplayImageUrl(categoryHeroMap[category.slug]?.heroImage || category.image);
               return (
                 <Link
                   key={category.slug}
@@ -420,8 +420,8 @@ export default async function HomePage() {
 
             <div className="lg:col-span-7 grid grid-cols-2 gap-4">
               {(() => {
-                const img1 = lookbookSettings.homepageImage1 || '/images/products/jewelry-zari-choker.jpg';
-                const img2 = lookbookSettings.homepageImage2 || '/images/products/churi-meher-emerald.jpg';
+                const img1 = getDisplayImageUrl(lookbookSettings.homepageImage1 || '/images/products/jewelry-zari-choker.jpg');
+                const img2 = getDisplayImageUrl(lookbookSettings.homepageImage2 || '/images/products/churi-meher-emerald.jpg');
                 return (
                   <>
                     <div className="relative aspect-[4/5] bg-sand border border-line overflow-hidden">
