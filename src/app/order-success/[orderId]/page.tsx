@@ -188,7 +188,7 @@ export default function OrderSuccessPage() {
                 <span className="font-medium text-text-muted">3. Doorstep Delivery</span>
               </div>
               <p className="text-[11px] text-text-muted pl-8">
-                24-48h Dhaka / 48-72h outside.
+                1–2 days Dhaka / 2–4 days outside.
               </p>
             </div>
           </div>

@@ -68,7 +68,7 @@ export default function PrivacyPage() {
             <p>Your details are used exclusively for:</p>
             <ul className="list-disc pl-5 space-y-2">
               <li>Verifying order details and wrist measurements / bangles sizing via WhatsApp.</li>
-              <li>Generating delivery manifests for certified courier partners (Pathao/Steadfast).</li>
+              <li>Generating delivery manifests for standard courier partners (Pathao/Steadfast).</li>
               <li>Providing real-time parcel transit updates and SMS notifications.</li>
             </ul>
             <p className="font-medium text-ink">

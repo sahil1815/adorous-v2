@@ -4,7 +4,7 @@ export const NOT_FOUND_HTML = `<!DOCTYPE html>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5"/>
   <meta name="robots" content="noindex, nofollow"/>
-  <title>Page Not Found (404) | Adorous Fashion Dhaka</title>
+  <title>Page Not Found (404) | Adorous Fashion</title>
   <meta name="description" content="The requested piece or collection page could not be located in our atelier catalogue."/>
   <style>
     *, *::before, *::after { box-sizing: border-box; }

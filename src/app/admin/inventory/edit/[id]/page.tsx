@@ -119,7 +119,7 @@ export default function EditProductPage() {
   const [trustExchangeTitle, setTrustExchangeTitle] = useState('৭ দিনের এক্সচেঞ্জ :');
   const [trustExchangeText, setTrustExchangeText] = useState('সাইজ ও ফিনিশ পরিবর্তনযোগ্য');
   const [trustDeliveryTitle, setTrustDeliveryTitle] = useState('ডেলিভারি :');
-  const [trustDeliveryText, setTrustDeliveryText] = useState('1–3 days');
+  const [trustDeliveryText, setTrustDeliveryText] = useState('Dhaka 1–2 days (৳80) · Outside Dhaka 2–4 days (৳130)');
   const [showTrustGuarantee, setShowTrustGuarantee] = useState(true);
   const [showTrustExchange, setShowTrustExchange] = useState(true);
   const [showTrustDelivery, setShowTrustDelivery] = useState(true);
@@ -222,7 +222,7 @@ export default function EditProductPage() {
       setTrustExchangeTitle(product.trustExchangeTitle || '৭ দিনের এক্সচেঞ্জ :');
       setTrustExchangeText(product.trustExchangeText || 'সাইজ ও ফিনিশ পরিবর্তনযোগ্য');
       setTrustDeliveryTitle(product.trustDeliveryTitle || 'ডেলিভারি :');
-      setTrustDeliveryText(product.trustDeliveryText || '1–3 days');
+      setTrustDeliveryText(product.trustDeliveryText || 'Dhaka 1–2 days (৳80) · Outside Dhaka 2–4 days (৳130)');
       setShowTrustGuarantee(product.showTrustGuarantee !== false);
       setShowTrustExchange(product.showTrustExchange !== false);
       setShowTrustDelivery(product.showTrustDelivery !== false);

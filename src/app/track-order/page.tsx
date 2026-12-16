@@ -935,7 +935,7 @@ function TrackOrderContent() {
             </div>
             <h4 className="font-serif text-sm text-ink font-semibold">Predictable Transit</h4>
             <p className="text-xs text-text-muted leading-relaxed">
-              Rajshahi Metro orders deliver within 24–48 hours. Nationwide district dispatches arrive in 2–4 days via Steadfast.
+              Dhaka orders deliver in 1–2 days (৳80), and nationwide orders across all 64 districts arrive in 2–4 days (৳130), with free delivery on orders of ৳2,000+.
             </p>
           </div>
 

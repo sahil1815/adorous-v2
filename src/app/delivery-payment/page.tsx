@@ -55,7 +55,7 @@ export default function DeliveryPaymentPage() {
             </div>
             <h3 className="font-serif text-base text-ink font-medium">Dhaka (Metro & Greater)</h3>
             <p className="text-xs leading-relaxed">
-              <strong>৳80 Flat Rate</strong> · Delivered within 24–48 hours directly to your doorstep.
+              <strong>৳80 Flat Rate</strong> · Delivered within 1–2 days directly to your doorstep.
             </p>
           </div>
 
@@ -65,7 +65,7 @@ export default function DeliveryPaymentPage() {
             </div>
             <h3 className="font-serif text-base text-ink font-medium">All Other Districts (63 Districts)</h3>
             <p className="text-xs leading-relaxed">
-              <strong>৳130 Flat Rate</strong> · Delivered within 48–72 hours via Express Courier.
+              <strong>৳130 Flat Rate</strong> · Delivered within 2–4 days via Express Courier.
             </p>
           </div>
 
@@ -129,7 +129,7 @@ export default function DeliveryPaymentPage() {
           <ol className="list-decimal list-inside space-y-2 pl-2">
             <li>Upon checkout, you receive an instant confirmation message and WhatsApp prompt.</li>
             <li>Our concierge team verifies your delivery address, landmark, and selected size/colorway.</li>
-            <li>Once confirmed, the parcel is packed in our rigid keepsake box and handed over to the courier partner for immediate dispatch.</li>
+            <li>Once confirmed, the parcel is packed securely in protective packaging and handed over to the courier partner for dispatch.</li>
           </ol>
         </section>
 

@@ -1,42 +1,44 @@
-export const HOMEPAGE_MARKDOWN = `# Adorous Fashion — Luxury Boutique Jewelry, Bags & Churi
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
-> Adorous Fashion (https://adorousfashion.store) is a premier South Asian boutique studio based in Bangladesh. We curate handcrafted 5-piece luxury suites, heritage crystal sets, hand-wrapped silk thread and velvet churi bangles, architectural croc-embossed satchels, and designer lifestyle accessories. Nationwide Cash on Delivery (COD) across all 64 districts in Bangladesh with personal WhatsApp order confirmation.
+export const HOMEPAGE_MARKDOWN = `# ${STORE_CONFIG.brandName} — Fine Jewelry, Churi & Ladies' Bags
+
+> ${STORE_CONFIG.brandName} (${STORE_CONFIG.siteUrl}) is an online boutique based in ${STORE_CONFIG.location.display}. We curate fine jewelry sets, silk-thread and velvet churi bangles, PU leather and woven ladies' bags, earrings, and lifestyle accessories, with nationwide Cash on Delivery (COD) across all 64 districts in Bangladesh and personal WhatsApp order confirmation.
 
 ## Trust & Service Commitments
-- **Cash on Delivery (COD)**: Available nationwide across all 64 districts in Bangladesh.
-- **Fast Dispatch**: Dhaka Metro: 1–2 days (৳80 delivery fee); Outside Dhaka: 2–4 days (৳130 delivery fee).
-- **Personal Order Confirmation**: Every parcel is confirmed via Phone & WhatsApp (+8801577731381) before dispatch.
-- **৬ মাসের গ্যারান্টি (6-Month Official Guarantee)**: Official guarantee covering plating color longevity and stone setting craftsmanship under normal festive wear. Free doorstep exchange or servicing.
-- **7-Day Exchange**: Hassle-free size and style exchange for complete peace of mind.
+- **Cash on Delivery (COD)**: Available nationwide across all 64 districts in Bangladesh (bKash and Nagad also accepted).
+- **Fast Dispatch**: Dhaka: ${STORE_CONFIG.delivery.dhakaDays} (৳${STORE_CONFIG.delivery.dhakaFee}); Outside Dhaka: ${STORE_CONFIG.delivery.outsideDhakaDays} (৳${STORE_CONFIG.delivery.outsideDhakaFee}); Free delivery on orders of ৳${STORE_CONFIG.delivery.freeDeliveryThreshold.toLocaleString()}+.
+- **Personal Order Confirmation**: Every order is confirmed via WhatsApp (${STORE_CONFIG.contact.phoneE164}) before dispatch.
+- **Warranty**: ${STORE_CONFIG.warranty.jewelryChuriEarrings} ${STORE_CONFIG.warranty.bags}
+- **7-Day Exchange**: ${STORE_CONFIG.exchange.summary}
 
 ## Core Collections
-- **[Jewelry Sets](https://adorousfashion.store/jewelry)**: Handcrafted 5-piece luxury suites and 2-piece crystal sets presented in artisanal keepsake cases.
-- **[Ladies' Bags](https://adorousfashion.store/bags)**: Architectural croc-embossed satchels, woven French tweed, and everyday commuter totes.
-- **[Churi (Bangles)](https://adorousfashion.store/churi)**: Hand-wrapped silk thread bangle collections, Kundan mirror border stacks, and velvet quads. Available in sizes 2-4 (57mm), 2-6 (60mm), and 2-8 (64mm).
-- **[Earrings](https://adorousfashion.store/earrings)**: Kashmiri heritage lotus and peacock jhumkas, and multi-stone filigree bell earrings.
-- **[Curated Lifestyle & More](https://adorousfashion.store/more)**: UV-blocking designer umbrellas and artisanal keepsakes.
-- **[Festive Lookbook 2026](https://adorousfashion.store/lookbook)**: Curated celebration styling and pairing inspirations.
-- **[Official Pricing & Product Catalogue](https://adorousfashion.store/pricing)**: Complete itemized price list in Bangladeshi Taka (৳ BDT) across all 30+ boutique pieces.
-- **[Shop All Products](https://adorousfashion.store/shop)**: Browse the complete real-time catalogue.
+- **[Jewelry Sets](${STORE_CONFIG.siteUrl}/jewelry)**: 5-piece and 2-piece fine jewelry suites for festive and bridal occasions.
+- **[Ladies' Bags](${STORE_CONFIG.siteUrl}/bags)**: Structured PU leather satchels, woven tweed handbags, and everyday commuter totes.
+- **[Churi (Bangles)](${STORE_CONFIG.siteUrl}/churi)**: Silk thread bangle collections and velvet churi stacks in standard sizes 2-4 (57mm), 2-6 (60mm), and 2-8 (64mm).
+- **[Earrings](${STORE_CONFIG.siteUrl}/earrings)**: Statement jhumkas and bell earrings with hypoallergenic finishes.
+- **[Curated Lifestyle & More](${STORE_CONFIG.siteUrl}/more)**: Compact UV-protective folding umbrellas and lifestyle accessories.
+- **[Festive Lookbook 2026](${STORE_CONFIG.siteUrl}/lookbook)**: Curated celebration styling and pairing inspirations.
+- **[Official Pricing & Product Catalogue](${STORE_CONFIG.siteUrl}/pricing)**: Complete itemized price list in Bangladeshi Taka (৳ BDT).
+- **[Shop All Products](${STORE_CONFIG.siteUrl}/shop)**: Browse the complete catalogue.
 
-## Contact & Studio Inquiries
-- **WhatsApp**: [+8801577731381](https://wa.me/8801577731381)
-- **Direct Phone**: [+8801577731381](tel:+8801577731381)
-- **Email**: [support@adorousfashion.store](mailto:support@adorousfashion.store)
-- **Studio Location**: Rajshahi, Bangladesh (Nationwide shipping across BD)
+## Contact & Boutique Details
+- **WhatsApp**: [${STORE_CONFIG.contact.phoneE164}](${STORE_CONFIG.contact.whatsappUrl})
+- **Direct Phone**: [${STORE_CONFIG.contact.phoneE164}](tel:${STORE_CONFIG.contact.phoneE164})
+- **Email**: [${STORE_CONFIG.contact.email}](mailto:${STORE_CONFIG.contact.email})
+- **Location**: ${STORE_CONFIG.location.fullDisplay} (Nationwide shipping across all 64 districts)
 
 ## Client Care & Legal Pages
-- [About the Atelier](https://adorousfashion.store/about): Studio ethos, craftsmanship standards, and still-life presentation.
-- [Contact Studio](https://adorousfashion.store/contact): WhatsApp and studio direct lines.
-- [Delivery & COD Information](https://adorousfashion.store/delivery-payment): Delivery rates and fulfillment procedures.
-- [Returns & Exchange Policy](https://adorousfashion.store/returns-exchange): 7-day exchange window terms.
-- [Churi Sizing Guide](https://adorousfashion.store/size-fit): Size chart for churi bangles.
-- [Frequently Asked Questions](https://adorousfashion.store/faq): Answers to common customer questions.
-- [Terms of Service](https://adorousfashion.store/terms): Ordering terms, warranty, and sales agreement.
-- [Privacy Policy](https://adorousfashion.store/privacy): Customer privacy and data protection policy.
+- [About the Boutique](${STORE_CONFIG.siteUrl}/about): Our story, still-life photography policy, and quality standards.
+- [Contact Studio](${STORE_CONFIG.siteUrl}/contact): WhatsApp, phone, and email support.
+- [Delivery & COD Information](${STORE_CONFIG.siteUrl}/delivery-payment): Delivery rates, timelines, and Cash on Delivery terms.
+- [Returns & Exchange Policy](${STORE_CONFIG.siteUrl}/returns-exchange): 7-day exchange window and product warranties.
+- [Churi Sizing Guide](${STORE_CONFIG.siteUrl}/size-fit): Size chart for churi bangles (2-4, 2-6, 2-8).
+- [Frequently Asked Questions](${STORE_CONFIG.siteUrl}/faq): Answers to common customer questions.
+- [Terms of Service](${STORE_CONFIG.siteUrl}/terms): Ordering terms, warranty, and sales agreement.
+- [Privacy Policy](${STORE_CONFIG.siteUrl}/privacy): Customer privacy and data protection policy.
 
 ## Machine-Readable Resources
-- [LLMs Reference](https://adorousfashion.store/llms.txt): Plain text specification for language models.
-- [MCP Server Card](https://adorousfashion.store/.well-known/mcp/server-card.json): Model Context Protocol SEP-1649 capabilities card.
-- [Sitemap](https://adorousfashion.store/sitemap.xml): Complete XML sitemap of all product and category URLs.
+- [LLMs Reference](${STORE_CONFIG.siteUrl}/llms.txt): Plain text specification for language models.
+- [MCP Server Card](${STORE_CONFIG.siteUrl}/.well-known/mcp/server-card.json): Model Context Protocol SEP-1649 capabilities card.
+- [Sitemap](${STORE_CONFIG.siteUrl}/sitemap.xml): Complete XML sitemap of indexable pages and products.
 `;

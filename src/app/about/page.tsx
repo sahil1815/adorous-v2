@@ -7,14 +7,14 @@ import { ShieldCheck, Sparkles, Truck, Heart, ArrowRight, MessageCircle, Gem, Co
 export const metadata: Metadata = {
   title: 'Our Story & Vision',
   description:
-    'Discover Adorous Fashion in Rajshahi: handcrafted South Asian bridal jewelry, velvet churi bangles, and artisanal accessories across Bangladesh.',
+    'Discover Adorous Fashion in Rajshahi: curated South Asian fine jewelry sets, churi bangles, PU leather bags, and accessories across Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/about',
   },
   openGraph: {
     title: 'Our Story & Vision | Adorous Fashion',
     description:
-      'Discover Adorous Fashion in Rajshahi: handcrafted South Asian bridal jewelry, velvet churi bangles, and artisanal accessories across Bangladesh.',
+      'Discover Adorous Fashion in Rajshahi: curated South Asian fine jewelry sets, churi bangles, PU leather bags, and accessories across Bangladesh.',
     url: 'https://adorousfashion.store/about',
     siteName: 'Adorous Fashion',
     images: [
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Our Story & Vision | Adorous Fashion',
     description:
-      'Curated South Asian boutique jewelry, velvet churi stacks, and artisanal accessories captured exclusively in still-life photography.',
+      'Curated South Asian fine jewelry, churi stacks, PU leather bags, and accessories captured exclusively in still-life photography.',
     images: ['/images/hero/hero-still-life.jpg'],
   },
 };
@@ -56,7 +56,7 @@ export default function AboutPage() {
             The Craft of Stillness
           </h1>
           <p className="text-xs sm:text-base text-text-muted max-w-2xl mx-auto leading-relaxed">
-            In an era of fleeting trends and loud distraction, Adorous Fashion was founded in Rajshahi to honor the beauty and heritage of South Asian jewelry, velvet churi stacks, and curated leather accessories.
+            Based in Rajshahi, Bangladesh, Adorous Fashion curates fine jewelry sets, churi stacks, PU leather ladies&apos; bags, and lifestyle accessories presented exclusively through still-life photography.
           </p>
         </div>
       </section>
@@ -94,7 +94,7 @@ export default function AboutPage() {
             </p>
 
             <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-              When jewelry is draped over a model, attention is stolen by posture and vanity. But when an antique gold choker rests upon a warm limestone plinth, or velvet churis stack upon a suede keepsake tray, you observe every detail of filigree work, the iridescence of polki stones, and the beauty of pearl accents.
+              When jewelry is draped over a model, attention is stolen by posture and vanity. But when a gold-tone choker rests upon a warm limestone plinth, or churis stack upon a velvet tray, you observe the filigree work, stone settings, and pearl accents clearly.
             </p>
 
             <div className="pt-2 border-t border-line space-y-3">
@@ -135,13 +135,13 @@ export default function AboutPage() {
               <div className="w-10 h-10 rounded-full bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-deep">
                 <Gem className="w-5 h-5" />
               </div>
-              <h3 className="font-serif text-lg text-ink font-medium">Artisan Antique Gold-Finish Plating</h3>
+              <h3 className="font-serif text-lg text-ink font-medium">Anti-Tarnish &amp; Hypoallergenic Finish</h3>
               <p className="text-xs text-text-muted leading-relaxed">
-                Durable brass and alloy cores finished in a rich 22k antique gold-tone polish, sealed with a skin-gentle clear protective coat tailored to help resist humidity in South Asian festive conditions.
+                Curated brass and alloy pieces with gold-tone or oxidized finishes, sealed with an anti-tarnish, hypoallergenic protective coat for comfortable wear — backed by our 6-month warranty on jewelry, churi, and earrings.
               </p>
             </div>
             <span className="text-[10px] text-gold-ink font-semibold tracking-wider uppercase pt-2">
-              Lasting Polish
+              6-Month Jewelry Warranty
             </span>
           </div>
 
@@ -152,11 +152,11 @@ export default function AboutPage() {
               </div>
               <h3 className="font-serif text-lg text-ink font-medium">Hand Knuckle Sizing</h3>
               <p className="text-xs text-text-muted leading-relaxed">
-                Traditional churi bangles slide over the hand knuckles, not the wrist. We engineer our stacks in certified 2-4, 2-6, and 2-8 diameters with 7-day exchange.
+                Traditional churi bangles slide over the hand knuckles, not the wrist. We offer standard 2-4, 2-6, and 2-8 bangle sizes with our 7-day size and style exchange.
               </p>
             </div>
             <span className="text-[10px] text-gold-ink font-semibold tracking-wider uppercase pt-2">
-              Comfort Guaranteed
+              7-Day Size Exchange
             </span>
           </div>
 
@@ -165,13 +165,13 @@ export default function AboutPage() {
               <div className="w-10 h-10 rounded-full bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-deep">
                 <Feather className="w-5 h-5" />
               </div>
-              <h3 className="font-serif text-lg text-ink font-medium">Architectural Leather & Brass</h3>
+              <h3 className="font-serif text-lg text-ink font-medium">Structured PU Leather &amp; Tweed Bags</h3>
               <p className="text-xs text-text-muted leading-relaxed">
-                Reinforced structured bases that never slump or lose geometry, lined with plush champagne microsuede and custom brushed brass hardware.
+                Structured PU leather satchels, woven tweed handbags, and everyday commuter totes designed to hold their shape, backed by our 1-year quality guarantee on bags.
               </p>
             </div>
             <span className="text-[10px] text-gold-ink font-semibold tracking-wider uppercase pt-2">
-              Structured Silhouette
+              1-Year Bag Guarantee
             </span>
           </div>
 
@@ -180,13 +180,13 @@ export default function AboutPage() {
               <div className="w-10 h-10 rounded-full bg-gold/15 border border-gold/30 flex items-center justify-center text-gold-deep">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <h3 className="font-serif text-lg text-ink font-medium">Monsoon Engineering</h3>
+              <h3 className="font-serif text-lg text-ink font-medium">Practical Lifestyle Pieces</h3>
               <p className="text-xs text-text-muted leading-relaxed">
-                Solid hand-turned curved chestnut wood handles with double-reinforced 8-rib fiberglass frames and UV50+ water-repellent pongee silk canopies.
+                Compact UV-protective folding umbrellas with reinforced frames and ambient bedside lamps, each inspected prior to dispatch across all 64 districts.
               </p>
             </div>
             <span className="text-[10px] text-gold-ink font-semibold tracking-wider uppercase pt-2">
-              60 km/h Windproof
+              Inspected Before Dispatch
             </span>
           </div>
         </div>
@@ -204,11 +204,11 @@ export default function AboutPage() {
                 Premium Curation. Doorstep Cash on Delivery.
               </h2>
               <p className="text-xs sm:text-sm text-ink/75 leading-relaxed max-w-2xl">
-                Every order placed with Adorous Fashion is picked, carefully inspected, and placed into our premium keepsake box with velvet dust pouches. We ship across all 64 districts with zero advance payment required.
+                Every order placed with Adorous Fashion is inspected, carefully packed in protective packaging, and confirmed with you on WhatsApp before dispatch. We ship across all 64 districts with zero advance payment required.
               </p>
               <div className="pt-2 flex flex-wrap gap-6 text-xs text-gold-deep">
-                <span>✓ 24-48h Delivery in Dhaka (৳80)</span>
-                <span>✓ 48-72h Delivery Nationwide (৳130)</span>
+                <span>✓ 1–2 Days Delivery in Dhaka (৳80)</span>
+                <span>✓ 2–4 Days Outside Dhaka (৳130)</span>
                 <span>✓ Free Delivery on ৳2,000+</span>
               </div>
             </div>

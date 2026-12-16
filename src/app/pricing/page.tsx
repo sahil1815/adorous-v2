@@ -106,7 +106,7 @@ export default async function PricingPage() {
             <Truck className="w-4 h-4 text-gold-deep shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-ink uppercase tracking-wider text-[11px]">Courier Shipping Rates</p>
-              <p className="text-ink/70 mt-0.5">Inside Dhaka: ৳80 (1–2 days) · Outside Dhaka: ৳130 (2–4 days).</p>
+              <p className="text-ink/70 mt-0.5">Inside Dhaka: ৳80 (1–2 days) · Outside Dhaka: ৳130 (2–4 days) · Free delivery on ৳2,000+.</p>
             </div>
           </div>
           <div className="flex items-start space-x-3">

@@ -4,16 +4,16 @@ import Link from 'next/link';
 import { RotateCcw, ShieldCheck, Check, Clock, AlertCircle, MessageCircle, Sparkles } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: '7-Day Exchange & 6-Month Guarantee',
+  title: '7-Day Exchange & Warranty Policy',
   description:
-    'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on artisan jewelry and churi.',
+    '7-day doorstep size and style exchange policy across Bangladesh, with a 6-month warranty on jewelry, churi, and earrings and a 1-year quality guarantee on bags.',
   alternates: {
     canonical: 'https://adorousfashion.store/returns-exchange',
   },
   openGraph: {
-    title: '7-Day Exchange & 6-Month Guarantee | Adorous Fashion',
+    title: '7-Day Exchange & Warranty Policy | Adorous Fashion',
     description:
-      'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on artisan jewelry and churi.',
+      '7-day doorstep size and style exchange policy across Bangladesh, with a 6-month warranty on jewelry, churi, and earrings and a 1-year quality guarantee on bags.',
     url: 'https://adorousfashion.store/returns-exchange',
     siteName: 'Adorous Fashion',
     images: [
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: '/images/hero/hero-still-life.jpg',
         width: 1200,
         height: 675,
-        alt: 'Adorous Fashion 7-Day Exchange & 6-Month Guarantee Policy',
+        alt: 'Adorous Fashion 7-Day Exchange & Warranty Policy',
       },
     ],
     locale: 'en_BD',
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: '7-Day Exchange & 6-Month Guarantee | Adorous Fashion',
+    title: '7-Day Exchange & Warranty Policy | Adorous Fashion',
     description:
-      'Hassle-free 7-day doorstep size and style exchange policy across Bangladesh with our official 6-Month Guarantee on all artisan jewelry.',
+      '7-day size and style exchange across Bangladesh plus 6-month jewelry/churi/earrings warranty and 1-year bag guarantee.',
     images: ['/images/hero/hero-still-life.jpg'],
   },
 };
@@ -104,10 +104,10 @@ export default function ReturnsExchangePage() {
           </div>
           <div>
             <h2 className="text-xl sm:text-2xl font-serif text-ink font-medium">
-              ৬ মাসের গ্যারান্টি (6-Month Official Atelier Guarantee)
+              ৬ মাসের জুয়েলারি গ্যারান্টি ও ১ বছরের ব্যাগ গ্যারান্টি (6-Month Jewelry &amp; 1-Year Bag Warranty)
             </h2>
             <p className="text-xs sm:text-sm text-text-muted mt-1 leading-relaxed">
-              অ্যাডোরেবল ফ্যাশনের প্রতিটি জুয়েলারি তৈরিতে ব্যবহার করা হয় প্রিমিয়াম অ্যান্টিক গোল্ড-ফিনিশ কোটিং এবং সূক্ষ্ম হ্যান্ড-সেটিং। আমাদের প্রতিটি পিসের সাথে গ্রাহক পাচ্ছেন পূর্ণ ৬ মাসের নিশ্চয়তা:
+              অ্যাডোরাস ফ্যাশনের প্রতিটি জুয়েলারি, চুড়ি ও কানের দুলে রয়েছে ৬ মাসের গ্যারান্টি এবং প্রতিটি হ্যান্ডব্যাগে রয়েছে ১ বছরের কোয়ালিটি গ্যারান্টি:
             </p>
           </div>
 
@@ -115,16 +115,16 @@ export default function ReturnsExchangePage() {
             <div className="flex items-start gap-2.5 bg-paper p-3.5 border border-line rounded-xs">
               <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="block text-ink font-semibold">১. কালার ও প্লেটিং স্থায়িত্ব (Color Longevity):</strong>
-                <span className="text-text-muted">স্বাভাবিক ব্যবহারে ৬ মাসের মধ্যে দৃশ্যমান কোনো কালার ফেইড বা ডিসকালারেশন হলে বিনামূল্যে রিপ্লেসমেন্ট বা সার্ভিসিং।</span>
+                <strong className="block text-ink font-semibold">১. জুয়েলারি, চুড়ি ও কানের দুলে ৬ মাসের ওয়ারেন্টি (6-Month Warranty):</strong>
+                <span className="text-text-muted">স্বাভাবিক ব্যবহারে ৬ মাসের মধ্যে কালার বা প্লেটিং ফেইড হলে অথবা ম্যানুফ্যাকচারিং ত্রুটিতে পাথর আলগা হলে রিপ্লেসমেন্ট বা সার্ভিসিং সুবিধা।</span>
               </div>
             </div>
 
             <div className="flex items-start gap-2.5 bg-paper p-3.5 border border-line rounded-xs">
               <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="block text-ink font-semibold">২. পাথর সেটিং ও কারিগরী সুরক্ষা (Stone Setting &amp; Craft):</strong>
-                <span className="text-text-muted">ফিটিং বা ম্যানুফ্যাকচারিং কোনো ত্রুটির কারণে পাথর আলগা হলে আমাদের নিজস্ব কারিগর দ্বারা ফ্রি মেরামত বা পিস রিপ্লেসমেন্ট।</span>
+                <strong className="block text-ink font-semibold">২. ব্যাগে ১ বছরের কোয়ালিটি গ্যারান্টি (1-Year Bag Guarantee):</strong>
+                <span className="text-text-muted">আমাদের পিউ লেদার ও টুইড ব্যাগের স্টিচিং, জিপার ও মেটাল হার্ডওয়্যারে কোনো ম্যানুফ্যাকচারিং ত্রুটি দেখা দিলে ১ বছরের মধ্যে রিপেয়ার বা রিপ্লেসমেন্ট।</span>
               </div>
             </div>
 
@@ -222,11 +222,11 @@ export default function ReturnsExchangePage() {
             </li>
             <li className="flex items-start space-x-2">
               <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <span><strong>Complete Packaging:</strong> Must be returned in the original rigid warm stone keepsake box with velvet pouches and tags.</span>
+              <span><strong>Complete Original Packaging:</strong> Must be returned in the original packaging (including any included box, pouch, and tags) with your order reference.</span>
             </li>
             <li className="flex items-start space-x-2">
               <Check className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-              <span><strong>Notification Period:</strong> Initial notification must be sent within 7 calendar days of receipt.</span>
+              <span><strong>Notification Period:</strong> Initial notification must be sent within 7 calendar days of receipt. Exchanges are offered for size, color, or style replacement rather than cash refunds.</span>
             </li>
           </ul>
         </section>

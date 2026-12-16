@@ -6,14 +6,14 @@ import { ShieldCheck, Truck, RotateCcw, MessageCircle, FileText } from 'lucide-r
 export const metadata: Metadata = {
   title: 'Terms of Service',
   description:
-    'Terms of service, Cash on Delivery sales agreement, 7-Day Doorstep Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
+    'Terms of service, Cash on Delivery sales agreement, 7-Day Exchange, 6-month jewelry warranty, and 1-year bag guarantee for Adorous Fashion Bangladesh.',
   alternates: {
     canonical: 'https://adorousfashion.store/terms',
   },
   openGraph: {
     title: 'Terms of Service | Adorous Fashion',
     description:
-      'Terms of service, Cash on Delivery sales agreement, 7-Day Doorstep Exchange, and 6-Month Official Guarantee for Adorous Fashion Bangladesh.',
+      'Terms of service, Cash on Delivery sales agreement, 7-Day Exchange, 6-month jewelry warranty, and 1-year bag guarantee for Adorous Fashion Bangladesh.',
     url: 'https://adorousfashion.store/terms',
     siteName: 'Adorous Fashion',
     locale: 'en_BD',
@@ -50,7 +50,7 @@ export default function TermsPage() {
               <Link href="/" className="text-gold-deep underline">
                 adorousfashion.store
               </Link>
-              ). Adorous Fashion is a luxury direct-to-consumer boutique studio based in Bangladesh, curating handcrafted South Asian bridal suites, velvet churi bangles, luxury bags, and fashion accessories.
+              ). Adorous Fashion is an online boutique based in Rajshahi, Bangladesh, offering fine jewelry sets, churi bangles, PU leather and woven ladies&apos; bags, earrings, and lifestyle accessories.
             </p>
             <p>
               By accessing our storefront or placing an order through our website or official WhatsApp channel, you agree to comply with and be bound by the following terms and conditions.
@@ -86,10 +86,13 @@ export default function TermsPage() {
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Inside Dhaka Metro:</strong> 1–2 business days (Standard shipping fee: ৳80).
+                <strong>Inside Dhaka Metro:</strong> 1–2 days (Standard shipping fee: ৳80).
               </li>
               <li>
-                <strong>Outside Dhaka (Nationwide):</strong> 2–4 business days (Standard shipping fee: ৳130).
+                <strong>Outside Dhaka (Nationwide):</strong> 2–4 days (Standard shipping fee: ৳130).
+              </li>
+              <li>
+                <strong>Free Delivery:</strong> Orders of ৳2,000 and above qualify for complimentary nationwide delivery.
               </li>
               <li>
                 Weather disruptions or festive peak seasons (Eid, Puja, Wedding seasons) may result in minor courier delays beyond our direct control.
@@ -99,22 +102,23 @@ export default function TermsPage() {
 
           <section className="space-y-3">
             <h2 className="font-serif text-xl sm:text-2xl text-ink font-semibold">
-              4. 7-Day Exchange &amp; ৬ মাসের গ্যারান্টি (6-Month Official Guarantee)
+              4. 7-Day Exchange &amp; Product Warranty
             </h2>
             <p>
-              We maintain meticulous quality inspection prior to packaging. In the rare event of transit damage, sizing discrepancy, or craftsmanship issues:
+              We inspect items prior to packaging. In the event of transit damage, sizing discrepancy, or manufacturing issues:
             </p>
             <ul className="list-disc pl-5 space-y-2">
               <li>
                 Clients are requested to inspect the parcel exterior upon receipt and contact us within 24 hours if a transit defect is observed.
               </li>
               <li>
-                Unworn pieces in original luxury packaging qualify for a 7-day size or style exchange with doorstep courier pickup across Bangladesh.
+                Unworn pieces in original packaging qualify for a 7-day size or style exchange across Bangladesh.
               </li>
               <li>
-                <strong>৬ মাসের গ্যারান্টি (6-Month Official Guarantee):</strong> Every Adorous jewelry piece is backed by our official 6-month warranty covering:
-                (1) Color &amp; plating longevity against premature fading under normal wear;
-                (2) Stone setting craftsmanship and loose prong repair or piece replacement for manufacturing defects.
+                <strong>6-Month Warranty (Jewelry Sets, Churi &amp; Earrings):</strong> Covers plating color longevity under normal wear and stone setting craftsmanship against manufacturing defects.
+              </li>
+              <li>
+                <strong>1-Year Quality Guarantee (Ladies&apos; Bags):</strong> Covers stitching, zippers, and metal hardware against manufacturing defects.
               </li>
               <li>
                 Full policy details and easy WhatsApp claim steps are accessible at{' '}

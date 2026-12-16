@@ -114,7 +114,11 @@ export default function ContactPage() {
                 </div>
                 <div>
                   <strong className="text-ink text-sm font-medium">Email Desk</strong>
-                  <p className="text-text-muted mt-1 font-mono">adorous.fashion@gmail.com</p>
+                  <p className="text-text-muted mt-1 font-mono">
+                    <a href="mailto:support@adorousfashion.store" className="hover:text-gold-deep underline">
+                      support@adorousfashion.store
+                    </a>
+                  </p>
                 </div>
               </div>
             </div>

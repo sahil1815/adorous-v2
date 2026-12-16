@@ -121,10 +121,10 @@ export default function GiftingPage() {
             Signature Presentation
           </span>
           <h2 className="text-2xl sm:text-3xl font-serif text-ink mt-1">
-            The Adorous Unboxing Experience
+            Curated Gift Suite Presentation
           </h2>
           <p className="text-xs text-text-muted mt-2">
-            Every order is treated as a presentation piece, packed with museum-grade care.
+            Our curated gifting bundles below come with dedicated presentation packaging as listed in each suite.
           </p>
         </div>
 

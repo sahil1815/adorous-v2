@@ -326,7 +326,7 @@ export default function ProductTrustPolicyEditor({
                     type="text"
                     value={trustDeliveryText}
                     onChange={(e) => onTrustDeliveryTextChange(e.target.value)}
-                    placeholder="e.g. 1–3 days"
+                    placeholder="e.g. Dhaka 1–2 days · Outside Dhaka 2–4 days"
                     className="w-full bg-[#1C1C1C] border border-white/15 focus:border-gold px-3 py-1.5 text-paper rounded-xs text-xs focus:outline-none"
                   />
                 </div>

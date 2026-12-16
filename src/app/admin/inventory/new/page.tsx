@@ -240,7 +240,7 @@ function AddProductContent() {
         setTrustExchangeTitle((prod as any).trustExchangeTitle || '৭ দিনের এক্সচেঞ্জ :');
         setTrustExchangeText((prod as any).trustExchangeText || 'সাইজ ও ফিনিশ পরিবর্তনযোগ্য');
         setTrustDeliveryTitle((prod as any).trustDeliveryTitle || 'ডেলিভারি :');
-        setTrustDeliveryText((prod as any).trustDeliveryText || '1–3 days');
+        setTrustDeliveryText((prod as any).trustDeliveryText || 'Dhaka 1–2 days (৳80) · Outside Dhaka 2–4 days (৳130)');
         setShowTrustGuarantee((prod as any).showTrustGuarantee !== false);
         setShowTrustExchange((prod as any).showTrustExchange !== false);
         setShowTrustDelivery((prod as any).showTrustDelivery !== false);
@@ -321,7 +321,7 @@ function AddProductContent() {
   const [trustExchangeTitle, setTrustExchangeTitle] = useState('৭ দিনের এক্সচেঞ্জ :');
   const [trustExchangeText, setTrustExchangeText] = useState('সাইজ ও ফিনিশ পরিবর্তনযোগ্য');
   const [trustDeliveryTitle, setTrustDeliveryTitle] = useState('ডেলিভারি :');
-  const [trustDeliveryText, setTrustDeliveryText] = useState('1–3 days');
+  const [trustDeliveryText, setTrustDeliveryText] = useState('Dhaka 1–2 days (৳80) · Outside Dhaka 2–4 days (৳130)');
   const [showTrustGuarantee, setShowTrustGuarantee] = useState(true);
   const [showTrustExchange, setShowTrustExchange] = useState(true);
   const [showTrustDelivery, setShowTrustDelivery] = useState(true);

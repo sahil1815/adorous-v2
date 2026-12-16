@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { MessageCircle, ShieldCheck, Truck, RotateCcw, Award, Phone, Mail, MapPin } from 'lucide-react';
 import { CATEGORIES } from '@/data/catalogue';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export default function Footer() {
   return (
@@ -25,7 +26,7 @@ export default function Footer() {
               <Truck className="w-5 h-5" />
             </div>
             <h4 className="font-serif text-[11px] tracking-widest uppercase text-ink font-semibold">Fast Dispatch</h4>
-            <p className="text-xs text-ink leading-relaxed px-2">Dhaka: 1–2 days (৳80) · Outside Dhaka: 2–4 days (৳130).</p>
+            <p className="text-xs text-ink leading-relaxed px-2">Dhaka: {STORE_CONFIG.delivery.dhakaDays} (৳{STORE_CONFIG.delivery.dhakaFee}) · Outside Dhaka: {STORE_CONFIG.delivery.outsideDhakaDays} (৳{STORE_CONFIG.delivery.outsideDhakaFee}) · Free over ৳2,000.</p>
           </div>
 
           <div className="flex flex-col items-center space-y-3">
@@ -198,7 +199,11 @@ export default function Footer() {
               Receive private notifications when a new collection drops before public release.
             </p>
             <form className="space-y-2 pt-1" action="#" method="GET" onSubmit={(e) => e.preventDefault()}>
+              <label htmlFor="footer-vip-whatsapp" className="sr-only">
+                WhatsApp number for private drop notifications
+              </label>
               <input
+                id="footer-vip-whatsapp"
                 type="tel"
                 placeholder="Your WhatsApp number (e.g. 017XXXXXXXX)"
                 className="w-full bg-paper border border-line px-4 py-2.5 text-xs text-ink placeholder:text-ink/50 focus:outline-none focus:border-gold-deep rounded-[2px]"
