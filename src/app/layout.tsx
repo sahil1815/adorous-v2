@@ -20,7 +20,7 @@ import GoogleAnalytics from "@/components/analytics/GoogleAnalytics";
 import WebMcpProvider from "@/components/agent/WebMcpProvider";
 import BuildRecoveryListener from "@/components/layout/BuildRecoveryListener";
 import { getServerBuildId } from "@/lib/buildId";
-import { ROOT_JSON_LD } from "@/lib/jsonLd";
+import { STORE_CONFIG } from "@/lib/storeConfig";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -46,26 +46,22 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://adorousfashion.store'),
+  metadataBase: new URL(STORE_CONFIG.siteUrl),
   title: {
-    default: "Adorous Fashion — Boutique Jewelry & Churi | Bangladesh",
+    default: "Adorous Fashion — Fine Jewelry, Churi & Ladies' Bags | Bangladesh",
     template: "%s | Adorous Fashion",
   },
-  description: "Curated boutique jewelry sets, velvet churi bangles, luxury bags, and fashion accessories. Cash on Delivery across all 64 districts in Bangladesh.",
-  alternates: {
-    canonical: 'https://adorousfashion.store',
-  },
+  description: STORE_CONFIG.description,
   openGraph: {
-    title: "Adorous Fashion — Boutique Jewelry & Churi | Bangladesh",
-    description: "Curated boutique jewelry sets, churi bangles, and luxury bags. Cash on Delivery across Bangladesh.",
-    url: "https://adorousfashion.store",
-    siteName: "Adorous Fashion",
+    title: "Adorous Fashion — Fine Jewelry, Churi & Ladies' Bags | Bangladesh",
+    description: STORE_CONFIG.description,
+    siteName: STORE_CONFIG.brandName,
     images: [
       {
-        url: "/images/hero/hero-still-life.jpg",
-        width: 1200,
-        height: 675,
-        alt: "Adorous Fashion Still Life Collection",
+        url: STORE_CONFIG.defaultOgImage.url,
+        width: STORE_CONFIG.defaultOgImage.width,
+        height: STORE_CONFIG.defaultOgImage.height,
+        alt: STORE_CONFIG.defaultOgImage.alt,
       },
     ],
     locale: "en_BD",
@@ -73,9 +69,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Adorous Fashion — Boutique Accessories & Fashion Jewelry",
-    description: "Curated premium jewelry sets, churi bangles, and luxury bags. Cash on Delivery across Bangladesh.",
-    images: ["/images/hero/hero-still-life.jpg"],
+    title: "Adorous Fashion — Fine Jewelry, Churi & Ladies' Bags | Bangladesh",
+    description: STORE_CONFIG.description,
+    images: [STORE_CONFIG.defaultOgImage.url],
   },
   icons: {
     icon: [
@@ -106,12 +102,6 @@ export default function RootLayout({
 
   return (
     <html lang="en" className={`${cormorant.variable} ${jost.variable}`}>
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(ROOT_JSON_LD) }}
-        />
-      </head>
       <body className="min-h-screen flex flex-col w-full max-w-full overflow-x-hidden bg-paper text-ink selection:bg-gold-light selection:text-ink">
         <InventoryProvider>
           <CouponsProvider>

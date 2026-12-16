@@ -2,24 +2,14 @@ import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { Ruler, ShieldCheck, RotateCcw, Check, ArrowRight, MessageCircle, Info } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Churi & Jewelry Sizing Guide',
   description:
-    'Comprehensive sizing chart for traditional South Asian Churi bangles, rigid Hasli collars, and bridal chokers. Measure hand knuckle circumference accurately.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/size-fit',
-  },
-  openGraph: {
-    title: 'Churi & Jewelry Sizing Guide | Adorous Fashion',
-    description:
-      'Comprehensive sizing chart for traditional South Asian Churi bangles, rigid Hasli collars, and bridal chokers. Measure hand knuckle circumference accurately.',
-    url: 'https://adorousfashion.store/size-fit',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+    'How to measure churi bangle sizes 2-4 (57mm), 2-6 (60mm), and 2-8 (64mm) at home using hand knuckle circumference or an existing bangle, plus jewelry fit notes.',
+  path: '/size-fit',
+});
 
 export default function SizeFitPage() {
   return (

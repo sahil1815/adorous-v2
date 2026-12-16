@@ -6,25 +6,17 @@ import { PRODUCTS, CATEGORIES } from '@/data/catalogue';
 import { getAllProducts } from '@/app/actions/productActions';
 import { formatPrice } from '@/lib/formatPrice';
 import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
+import { buildPageMetadata } from '@/lib/seo';
 import { Tag, ShieldCheck, Truck, MessageCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Official Pricing & Product Catalogue',
-  description: 'Itemized price list in BDT (৳) for luxury jewelry suites, velvet churi bangles, and ladies satchels with Cash on Delivery across Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/pricing',
-  },
-  openGraph: {
-    title: 'Official Pricing & Product Catalogue | Adorous Fashion',
-    description: 'Itemized price list in BDT (৳) for luxury jewelry suites, velvet churi bangles, and ladies satchels with Cash on Delivery across Bangladesh.',
-    url: 'https://adorousfashion.store/pricing',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+  description:
+    'Itemized price list in BDT (৳) for fine jewelry sets, churi bangles, PU leather and tweed bags, earrings, and lifestyle pieces with Cash on Delivery across Bangladesh.',
+  path: '/pricing',
+});
 
 export default async function PricingPage() {
   const dbProductsRaw = await getAllProducts(false);

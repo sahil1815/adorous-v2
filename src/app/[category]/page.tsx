@@ -7,6 +7,7 @@ import { getCategoryHeroSettings } from '@/app/actions/categoryHeroActions';
 import { getPageOrdering } from '@/app/actions/productOrderingActions';
 import { ProductCategory } from '@/types';
 import CategoryPageClient from '@/components/category/CategoryPageClient';
+import { buildPageMetadata } from '@/lib/seo';
 
 const getCachedCategoryHeroSettings = cache(getCategoryHeroSettings);
 
@@ -30,44 +31,16 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
     notFound();
   }
 
-  const pageTitle = `${cat.name} Collection`;
-  const ogTitle = `${cat.name} Collection | Adorous Fashion`;
-  const description = `${cat.blurb} Premium South Asian accessories available for Cash on Delivery across Bangladesh.`;
-
   const heroSetting = await getCachedCategoryHeroSettings(category);
-  let heroImage = heroSetting?.heroImage || cat.image;
-  if (heroImage.toLowerCase().includes('.heic') && !heroImage.includes('format=')) {
-    heroImage += (heroImage.includes('?') ? '&' : '?') + 'format=webp';
-  }
+  const heroImage = heroSetting?.heroImage || cat.image;
 
-  return {
-    title: pageTitle,
-    description,
-    alternates: {
-      canonical: `https://adorousfashion.store/${cat.slug}`,
-    },
-    openGraph: {
-      title: ogTitle,
-      description,
-      url: `https://adorousfashion.store/${cat.slug}`,
-      images: [
-        {
-          url: heroImage,
-          width: 800,
-          height: 1000,
-          alt: `${cat.name} Collection Still Life`,
-        },
-      ],
-      locale: 'en_BD',
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: ogTitle,
-      description,
-      images: [heroImage],
-    },
-  };
+  return buildPageMetadata({
+    title: `${cat.name} Collection`,
+    description: `${cat.blurb} Available with Cash on Delivery across all 64 districts in Bangladesh.`,
+    path: `/${cat.slug}`,
+    image: heroImage,
+    imageAlt: `${cat.name} Collection Still Life`,
+  });
 }
 
 export default async function CategoryPage({ params }: CategoryPageProps) {

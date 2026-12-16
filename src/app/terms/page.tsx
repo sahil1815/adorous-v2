@@ -2,24 +2,14 @@ import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { ShieldCheck, Truck, RotateCcw, MessageCircle, FileText } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Terms of Service',
   description:
     'Terms of service, Cash on Delivery sales agreement, 7-Day Exchange, 6-month jewelry warranty, and 1-year bag guarantee for Adorous Fashion Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/terms',
-  },
-  openGraph: {
-    title: 'Terms of Service | Adorous Fashion',
-    description:
-      'Terms of service, Cash on Delivery sales agreement, 7-Day Exchange, 6-month jewelry warranty, and 1-year bag guarantee for Adorous Fashion Bangladesh.',
-    url: 'https://adorousfashion.store/terms',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+  path: '/terms',
+});
 
 export default function TermsPage() {
   return (

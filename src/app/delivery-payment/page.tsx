@@ -3,24 +3,14 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { Truck, ShieldCheck, Clock, MapPin, Check, AlertCircle, MessageCircle, ArrowRight } from 'lucide-react';
 import { BANGLADESH_DISTRICTS } from '@/data/districts';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Delivery & Cash on Delivery (COD) Policy',
   description:
-    'Complete guide to Cash on Delivery (COD), shipping charges, and delivery timelines across all 64 districts of Bangladesh by Adorous Fashion.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/delivery-payment',
-  },
-  openGraph: {
-    title: 'Delivery & Cash on Delivery (COD) Policy | Adorous Fashion',
-    description:
-      'Complete guide to Cash on Delivery (COD), shipping charges, and delivery timelines across all 64 districts of Bangladesh by Adorous Fashion.',
-    url: 'https://adorousfashion.store/delivery-payment',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+    'Complete guide to Cash on Delivery (COD), shipping fees (৳80 Dhaka 1–2 days, ৳130 outside Dhaka 2–4 days, free on ৳2,000+), and WhatsApp confirmation across all 64 districts.',
+  path: '/delivery-payment',
+});
 
 export default function DeliveryPaymentPage() {
   return (

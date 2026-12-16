@@ -58,7 +58,10 @@ export async function getOrCreateOrderReviewLink(orderRef: string): Promise<{
   try {
     const ready = await ensureReviewTables();
     if (!ready) {
-      return { success: false, error: 'Review database tables are not ready yet.' };
+      return {
+        success: false,
+        error: 'Review database migration (20261216110000_add_product_reviews) has not been applied yet.',
+      };
     }
 
     const order = await prisma.order.findFirst({

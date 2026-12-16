@@ -9,6 +9,8 @@ import ProductDetailClient from '@/components/pdp/ProductDetailClient';
 import { getTrustPolicyRecord } from '@/app/actions/trustPolicyActions';
 import { resolveTrustPolicy } from '@/lib/trustPolicies';
 import { getApprovedProductReviews } from '@/app/actions/reviewActions';
+import { buildPageMetadata } from '@/lib/seo';
+import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
 
 const getCachedProductBySlug = cache(getProductBySlug);
 
@@ -53,60 +55,26 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
     notFound();
   }
 
-  const pageTitle = product.name;
-  const ogTitle = `${product.name} | Adorous Fashion`;
+  const { sellingPrice } = resolveCanonicalProductPricing(product);
+  const available = isProductAvailable(product);
   const cleanTagline = product.tagline ? `${product.tagline.trim().replace(/\.$/, '')}. ` : '';
-  const description = `${cleanTagline}Boutique jewelry & accessories in Bangladesh with Cash on Delivery. Price: ৳${Math.round(product.price)}.`;
+  const description = `${cleanTagline}Available at Adorous Fashion in Bangladesh with Cash on Delivery. Price: ৳${sellingPrice}.`;
 
-  let featuredImg = product.featuredImage.startsWith('http')
-    ? product.featuredImage
-    : `https://adorousfashion.store${product.featuredImage}`;
-  if (featuredImg.toLowerCase().includes('.heic') && !featuredImg.includes('format=')) {
-    featuredImg += (featuredImg.includes('?') ? '&' : '?') + 'format=webp';
-  }
-
-  return {
-    title: pageTitle,
+  return buildPageMetadata({
+    title: product.name,
     description,
-    alternates: {
-      canonical: `https://adorousfashion.store/${product.category}/${product.slug}`,
-    },
-    openGraph: {
-      title: ogTitle,
-      description,
-      url: `https://adorousfashion.store/${product.category}/${product.slug}`,
-      images: [
-        {
-          url: featuredImg,
-          width: 1200,
-          height: 630,
-          alt: `${product.name} Still Life Photography`,
-        },
-        {
-          url: featuredImg,
-          width: 800,
-          height: 1000,
-          alt: `${product.name} Still Life Photography`,
-        },
-      ],
-      locale: 'en_BD',
-      type: 'website',
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: ogTitle,
-      description,
-      images: [featuredImg],
-    },
+    path: `/${product.category}/${product.slug}`,
+    image: product.featuredImage,
+    imageAlt: `${product.name} Still Life Photography`,
     other: {
-      'product:price:amount': String(Math.round(product.price)),
+      'product:price:amount': String(sellingPrice),
       'product:price:currency': 'BDT',
-      'product:availability': (product.inStock && (product.stockQty === null || product.stockQty > 0)) ? 'in stock' : 'out of stock',
+      'product:availability': available ? 'in stock' : 'out of stock',
       'product:condition': 'new',
       'product:brand': 'Adorous Fashion',
       'product:retailer_item_id': product.id,
     },
-  };
+  });
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {

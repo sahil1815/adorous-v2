@@ -5,6 +5,7 @@ import { getLandingPageBySlug } from '@/app/actions/landingPageActions';
 import { getAllProducts } from '@/app/actions/productActions';
 import { ProductCategory, Product } from '@/types';
 import CollectionClient from '@/components/collections/CollectionClient';
+import { buildPageMetadata } from '@/lib/seo';
 
 const getCachedLandingPageBySlug = cache(getLandingPageBySlug);
 
@@ -25,30 +26,15 @@ export async function generateMetadata({
   if (!page || !page.isActive) {
     return {
       title: 'Collection Not Found',
+      robots: { index: false, follow: false },
     };
   }
 
-  const title = page.title;
-  const description = page.subtitle || page.headline;
-
-  return {
-    title,
-    description,
-    openGraph: {
-      title: `${page.headline} | Adorous Fashion`,
-      description,
-      type: 'website',
-      url: `https://adorousfashion.store/collections/${page.slug}`,
-    },
-    twitter: {
-      card: 'summary_large_image',
-      title: `${page.headline} | Adorous Fashion`,
-      description,
-    },
-    alternates: {
-      canonical: `https://adorousfashion.store/collections/${page.slug}`,
-    },
-  };
+  return buildPageMetadata({
+    title: page.title,
+    description: page.subtitle || page.headline,
+    path: `/collections/${page.slug}`,
+  });
 }
 
 export default async function CollectionLandingPage({ params }: CollectionPageProps) {

@@ -2,24 +2,14 @@ import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { Lock, ShieldCheck, Mail, Phone } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Privacy Policy',
   description:
     'Read Adorous Fashion privacy policy and customer data protection standards for Cash on Delivery orders and accounts across Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/privacy',
-  },
-  openGraph: {
-    title: 'Privacy Policy | Adorous Fashion',
-    description:
-      'Read Adorous Fashion privacy policy and customer data protection standards for Cash on Delivery orders and accounts across Bangladesh.',
-    url: 'https://adorousfashion.store/privacy',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+  path: '/privacy',
+});
 
 export default function PrivacyPage() {
   return (

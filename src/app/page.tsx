@@ -1,4 +1,5 @@
 import React from 'react';
+import { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PRODUCTS, CATEGORIES } from '@/data/catalogue';
@@ -20,8 +21,18 @@ import {
   Mail,
 } from 'lucide-react';
 import { STORE_CONFIG } from '@/lib/storeConfig';
+import { buildPageMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Adorous Fashion — Fine Jewelry, Churi & Ladies' Bags | Bangladesh",
+  description: STORE_CONFIG.description,
+  path: '/',
+  absoluteTitle: true,
+  image: STORE_CONFIG.defaultOgImage.url,
+  imageAlt: STORE_CONFIG.defaultOgImage.alt,
+});
 
 function toFrontendProduct(p: any): Product {
   return {

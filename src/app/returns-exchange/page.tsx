@@ -2,39 +2,15 @@ import React from 'react';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { RotateCcw, ShieldCheck, Check, Clock, AlertCircle, MessageCircle, Sparkles } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: '7-Day Exchange & Warranty Policy',
   description:
     '7-day doorstep size and style exchange policy across Bangladesh, with a 6-month warranty on jewelry, churi, and earrings and a 1-year quality guarantee on bags.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/returns-exchange',
-  },
-  openGraph: {
-    title: '7-Day Exchange & Warranty Policy | Adorous Fashion',
-    description:
-      '7-day doorstep size and style exchange policy across Bangladesh, with a 6-month warranty on jewelry, churi, and earrings and a 1-year quality guarantee on bags.',
-    url: 'https://adorousfashion.store/returns-exchange',
-    siteName: 'Adorous Fashion',
-    images: [
-      {
-        url: '/images/hero/hero-still-life.jpg',
-        width: 1200,
-        height: 675,
-        alt: 'Adorous Fashion 7-Day Exchange & Warranty Policy',
-      },
-    ],
-    locale: 'en_BD',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: '7-Day Exchange & Warranty Policy | Adorous Fashion',
-    description:
-      '7-day size and style exchange across Bangladesh plus 6-month jewelry/churi/earrings warranty and 1-year bag guarantee.',
-    images: ['/images/hero/hero-still-life.jpg'],
-  },
-};
+  path: '/returns-exchange',
+  imageAlt: 'Adorous Fashion 7-Day Exchange & Warranty Policy',
+});
 
 export default function ReturnsExchangePage() {
   return (

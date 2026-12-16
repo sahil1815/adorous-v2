@@ -3,39 +3,15 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ShieldCheck, Sparkles, Truck, Heart, ArrowRight, MessageCircle, Gem, Compass, Feather } from 'lucide-react';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Our Story & Vision',
   description:
     'Discover Adorous Fashion in Rajshahi: curated South Asian fine jewelry sets, churi bangles, PU leather bags, and accessories across Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/about',
-  },
-  openGraph: {
-    title: 'Our Story & Vision | Adorous Fashion',
-    description:
-      'Discover Adorous Fashion in Rajshahi: curated South Asian fine jewelry sets, churi bangles, PU leather bags, and accessories across Bangladesh.',
-    url: 'https://adorousfashion.store/about',
-    siteName: 'Adorous Fashion',
-    images: [
-      {
-        url: '/images/hero/hero-still-life.jpg',
-        width: 1200,
-        height: 675,
-        alt: 'Adorous Still Life Philosophy on Limestone Plinth',
-      },
-    ],
-    locale: 'en_BD',
-    type: 'website',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Our Story & Vision | Adorous Fashion',
-    description:
-      'Curated South Asian fine jewelry, churi stacks, PU leather bags, and accessories captured exclusively in still-life photography.',
-    images: ['/images/hero/hero-still-life.jpg'],
-  },
-};
+  path: '/about',
+  imageAlt: 'Adorous Still Life Philosophy on Limestone Plinth',
+});
 
 export default function AboutPage() {
   return (

@@ -1,22 +1,12 @@
 import { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildPageMetadata({
   title: 'Frequently Asked Questions',
   description:
-    'Answers on Cash on Delivery, shipping fees, 7-day doorstep exchange, 6-month guarantee, and churi bangle sizing across Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/faq',
-  },
-  openGraph: {
-    title: 'Frequently Asked Questions | Adorous Fashion',
-    description:
-      'Answers on Cash on Delivery, shipping fees, 7-day doorstep exchange, 6-month guarantee, and churi bangle sizing across Bangladesh.',
-    url: 'https://adorousfashion.store/faq',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+    'Answers on Cash on Delivery across Bangladesh, parcel inspection, shipping fees (৳80 Dhaka / ৳130 outside, free on ৳2,000+), 7-day exchange, warranty, and churi sizing.',
+  path: '/faq',
+});
 
 export default function FaqLayout({ children }: { children: React.ReactNode }) {
   return children;

@@ -4,31 +4,29 @@ import { getAllProducts } from '@/app/actions/productActions';
 import { getPageOrdering } from '@/app/actions/productOrderingActions';
 import { ProductCategory, Product } from '@/types';
 import ShopClient from '@/components/shop/ShopClient';
+import { buildPageMetadata } from '@/lib/seo';
 
 export const revalidate = 300;
 
-export const metadata: Metadata = {
-  title: 'The Full Collection',
-  description: 'Explore the complete boutique collection of South Asian bridal and party jewelry, handcrafted velvet bangles, luxury bags, and accessories.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/shop',
-  },
-  openGraph: {
-    title: 'The Full Collection | Adorous Fashion',
-    description: 'Explore the complete boutique collection of South Asian bridal and party jewelry, handcrafted velvet bangles, and luxury bags.',
-    url: 'https://adorousfashion.store/shop',
-    images: [
-      {
-        url: '/images/hero/hero-still-life.jpg',
-        width: 1200,
-        height: 630,
-        alt: 'Adorous Fashion Atelier Still Life Collection',
-      },
-    ],
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+interface ShopPageProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export async function generateMetadata({ searchParams }: ShopPageProps): Promise<Metadata> {
+  const params = searchParams ? await searchParams : {};
+  const hasFilterOrSearch = Boolean(
+    params.q || params.filter || params.category || params.color || params.sort || params.inStock
+  );
+
+  return buildPageMetadata({
+    title: 'The Full Collection',
+    description:
+      'Explore the full Adorous Fashion collection of fine jewelry sets, churi bangles, PU leather and tweed ladies\' bags, earrings, and lifestyle accessories in Bangladesh.',
+    path: '/shop',
+    canonicalPath: '/shop',
+    noindex: hasFilterOrSearch,
+  });
+}
 
 export default async function ShopPage() {
   const [productsDb, orderingSettings] = await Promise.all([

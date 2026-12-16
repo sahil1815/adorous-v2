@@ -1,22 +1,12 @@
 import { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Artisanal Keepsake Gift Boxes',
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Curated Gift Boxes & Trousseau Suites',
   description:
-    'Curated festive gift boxes, bridal trousseau sets, and velvet keepsake boxes by Adorous Fashion with Cash on Delivery across Bangladesh.',
-  alternates: {
-    canonical: 'https://adorousfashion.store/gifting',
-  },
-  openGraph: {
-    title: 'Artisanal Keepsake Gift Boxes | Adorous Fashion',
-    description:
-      'Curated festive gift boxes, bridal trousseau sets, and velvet keepsake boxes by Adorous Fashion with Cash on Delivery across Bangladesh.',
-    url: 'https://adorousfashion.store/gifting',
-    siteName: 'Adorous Fashion',
-    locale: 'en_BD',
-    type: 'website',
-  },
-};
+    'Curated festive gift boxes and bridal trousseau jewelry & churi sets by Adorous Fashion with Cash on Delivery across Bangladesh.',
+  path: '/gifting',
+});
 
 export default function GiftingLayout({ children }: { children: React.ReactNode }) {
   return children;

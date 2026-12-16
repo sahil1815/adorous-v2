@@ -91,8 +91,8 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
     toggleWishlist(product);
   };
 
-  const productHref = activeColor
-    ? `/${product.category}/${product.slug}?colour=${activeColor.id}`
+  const productHref = userSelectedColor
+    ? `/${product.category}/${product.slug}?colour=${userSelectedColor.id}`
     : `/${product.category}/${product.slug}`;
 
   const displayImage = (userSelectedColor

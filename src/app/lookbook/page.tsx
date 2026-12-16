@@ -5,6 +5,7 @@ import { getAllProducts } from '@/app/actions/productActions';
 import { ProductCategory, Product } from '@/types';
 import { PRODUCTS } from '@/data/catalogue';
 import LookbookClient from '@/components/lookbook/LookbookClient';
+import { buildPageMetadata } from '@/lib/seo';
 
 const getCachedLookbookSettings = cache(getLookbookSettings);
 
@@ -12,21 +13,12 @@ export const revalidate = 300;
 
 export async function generateMetadata(): Promise<Metadata> {
   const settings = await getCachedLookbookSettings();
-  return {
+  return buildPageMetadata({
     title: settings.pageTitle,
     description: settings.pageDescription,
-    alternates: {
-      canonical: 'https://adorousfashion.store/lookbook',
-    },
-    openGraph: {
-      title: `${settings.pageTitle} | Adorous Fashion`,
-      description: settings.pageDescription,
-      url: 'https://adorousfashion.store/lookbook',
-      siteName: 'Adorous Fashion',
-      locale: 'en_BD',
-      type: 'website',
-    },
-  };
+    path: '/lookbook',
+    image: settings.homepageImage1,
+  });
 }
 
 export default async function LookbookPage() {
