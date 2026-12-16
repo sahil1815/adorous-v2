@@ -188,7 +188,7 @@ export default function SizeFitPage() {
               <span>7-Day Doorstep Size Exchange Guarantee</span>
             </div>
             <p className="text-xs text-text-muted">
-              Still unsure of your size? Select size 2-6 (most common), and if it doesn't fit like a dream, we exchange it at your doorstep.
+              Still unsure of your size? Select size 2-6 (most common), and if it doesn&apos;t fit like a dream, we exchange it at your doorstep.
             </p>
           </div>
 

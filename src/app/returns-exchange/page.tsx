@@ -30,7 +30,7 @@ export default function ReturnsExchangePage() {
             7-Day Doorstep Exchange Policy
           </h1>
           <p className="text-xs sm:text-sm text-text-muted max-w-xl mx-auto leading-relaxed">
-            We want you to adore your jewellery and accessories without hesitation. If the fit, color, or style isn't perfect, we arrange doorstep exchange across Bangladesh.
+            We want you to adore your jewellery and accessories without hesitation. If the fit, color, or style isn&apos;t perfect, we arrange doorstep exchange across Bangladesh.
           </p>
         </div>
       </section>
@@ -145,7 +145,7 @@ export default function ReturnsExchangePage() {
               <div>
                 <strong className="text-ink text-xs sm:text-sm block">Message Our WhatsApp Desk</strong>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Send a message to <strong>+880 15-7773-1381</strong> with your Order ID (e.g. AF-2026-10001) and the reason for exchange (e.g. "Need size 2-8 instead of 2-6").
+                  Send a message to <strong>+880 15-7773-1381</strong> with your Order ID (e.g. AF-2026-10001) and the reason for exchange (e.g. &ldquo;Need size 2-8 instead of 2-6&rdquo;).
                 </p>
               </div>
             </div>

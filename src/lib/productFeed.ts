@@ -4,6 +4,23 @@ import { STORE_CONFIG } from '@/lib/storeConfig';
 import { getSeoSafeImageUrl } from '@/lib/imageOptimization';
 import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/productPricing';
 
+interface FeedProduct {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  categoryLabel?: string | null;
+  tagline?: string | null;
+  description?: string | null;
+  price: number;
+  originalPrice?: number | null;
+  inStock?: boolean | null;
+  stockQty?: number | null;
+  featuredImage: string;
+  galleryImages?: Array<string | { url: string }>;
+  colorways?: Array<string | { name: string }>;
+}
+
 function escapeXml(unsafe: string): string {
   return (unsafe || '')
     .replace(/&/g, '&amp;')
@@ -40,7 +57,7 @@ function getGoogleProductCategory(category: string, slug: string): string {
 export async function buildProductFeedXml(): Promise<string> {
   const BASE_URL = STORE_CONFIG.siteUrl;
 
-  let products: any[] = [];
+  let products: FeedProduct[] = [];
   try {
     const dbProducts = await prisma.product.findMany({
       where: { isHidden: false },
@@ -84,15 +101,15 @@ export async function buildProductFeedXml(): Promise<string> {
       const productType = escapeXml(`${prod.categoryLabel || prod.category}`);
 
       const colorNames = (prod.colorways || [])
-        .map((c: any) => (typeof c === 'string' ? c : c.name))
+        .map((c) => (typeof c === 'string' ? c : c.name))
         .filter(Boolean);
       const primaryColor = colorNames.length > 0 ? escapeXml(colorNames.join(' / ')) : '';
 
       const additionalImages = (prod.galleryImages || [])
-        .map((g: any) => (typeof g === 'string' ? g : g.url))
-        .filter((url: string) => url && url !== prod.featuredImage)
+        .map((g) => (typeof g === 'string' ? g : g.url))
+        .filter((url) => url && url !== prod.featuredImage)
         .slice(0, 5)
-        .map((url: string) => {
+        .map((url) => {
           const absUrl = getSeoSafeImageUrl(url, BASE_URL);
           return `<g:additional_image_link>${escapeXml(absUrl)}</g:additional_image_link>`;
         })

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { decrypt } from '@/lib/session';
-import { HOMEPAGE_MARKDOWN } from '@/lib/homepageMarkdown';
 import { getPageMarkdown } from '@/lib/pageMarkdown';
 import { NOT_FOUND_HTML } from '@/lib/notFoundHtml';
 import { CATEGORIES } from '@/data/catalogue';
@@ -201,15 +200,25 @@ export default async function proxy(req: NextRequest) {
     }
   }
 
-  // 6. Default response with RFC 8288 Link headers for machine discoverability
+  // 6. Default response with RFC 8288 Link headers and noindex for filtered /shop views
   const response = NextResponse.next();
+  const isFilteredShop =
+    path === '/shop' &&
+    ['q', 'filter', 'category', 'color', 'sort', 'inStock'].some((k) =>
+      req.nextUrl.searchParams.has(k)
+    );
   if (isPreviewPage) {
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
-  } else if (!path.startsWith('/admin') && !path.startsWith('/api/admin')) {
-    response.headers.set(
-      'Link',
-      '</llms.txt>; rel="describedby"; type="text/plain", </llms-full.txt>; rel="describedby"; type="text/plain", </?format=markdown>; rel="alternate"; type="text/markdown"'
-    );
+  } else {
+    if (isFilteredShop) {
+      response.headers.set('X-Robots-Tag', 'noindex, follow');
+    }
+    if (!path.startsWith('/admin') && !path.startsWith('/api/admin')) {
+      response.headers.set(
+        'Link',
+        '</llms.txt>; rel="describedby"; type="text/plain", </llms-full.txt>; rel="describedby"; type="text/plain", </?format=markdown>; rel="alternate"; type="text/markdown"'
+      );
+    }
   }
 
   return response;

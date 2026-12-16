@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -22,24 +22,25 @@ export default function AdminReviewsPage() {
   const [activeTab, setActiveTab] = useState<ReviewStatus>('pending');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const loadReviews = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch('/api/admin/reviews', { cache: 'no-store' });
-      const data = await res.json();
-      if (data?.success && Array.isArray(data.reviews)) {
-        setReviews(data.reviews);
-      }
-    } catch (err) {
-      console.error('Failed loading admin reviews:', err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    let active = true;
+    fetch('/api/admin/reviews', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (active && data?.success && Array.isArray(data.reviews)) {
+          setReviews(data.reviews);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed loading admin reviews:', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleModerate = async (reviewId: string, status: ReviewStatus) => {
     setUpdatingId(reviewId);

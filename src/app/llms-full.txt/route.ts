@@ -6,10 +6,26 @@ import { resolveCanonicalProductPricing, isProductAvailable } from '@/lib/produc
 
 export const revalidate = 3600;
 
+interface ManifestProduct {
+  name: string;
+  slug: string;
+  category: string;
+  categoryLabel?: string | null;
+  tagline?: string | null;
+  description?: string | null;
+  price: number;
+  originalPrice?: number | null;
+  inStock?: boolean | null;
+  stockQty?: number | null;
+  piecesIncluded?: Array<string | { text: string }>;
+  sizes?: unknown;
+  colorways?: Array<string | { name?: string; colorName?: string }>;
+}
+
 export async function GET() {
   const BASE_URL = STORE_CONFIG.siteUrl;
 
-  let products: any[] = [];
+  let products: ManifestProduct[] = [];
   try {
     const dbProducts = await prisma.product.findMany({
       where: { isHidden: false },
@@ -39,7 +55,7 @@ export async function GET() {
       let pieces = '';
       if (Array.isArray(p.piecesIncluded) && p.piecesIncluded.length > 0) {
         const pieceItems = p.piecesIncluded
-          .map((piece: any) => (typeof piece === 'string' ? piece : piece.text))
+          .map((piece) => (typeof piece === 'string' ? piece : piece.text))
           .filter(Boolean)
           .join(', ');
         if (pieceItems) pieces = `\n  - **Included Pieces**: ${pieceItems}`;
@@ -55,7 +71,7 @@ export async function GET() {
       let colorways = '';
       if (Array.isArray(p.colorways) && p.colorways.length > 0) {
         const names = p.colorways
-          .map((c: any) => (typeof c === 'string' ? c : c.name || c.colorName))
+          .map((c) => (typeof c === 'string' ? c : c.name || c.colorName))
           .filter(Boolean);
         if (names.length > 0) {
           colorways = `\n  - **Colorways**: ${names.join(', ')}`;

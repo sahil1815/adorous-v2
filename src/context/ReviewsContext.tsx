@@ -45,7 +45,7 @@ export const ReviewsProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    // Purge legacy placeholder reviews from browser localStorage
+    let active = true;
     if (typeof window !== 'undefined') {
       try {
         const currentVersion = localStorage.getItem('adorous_reviews_version');
@@ -55,8 +55,18 @@ export const ReviewsProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch {}
     }
-    refreshReviews();
-  }, [refreshReviews]);
+    fetch('/api/reviews', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.reviews)) {
+          setReviews(data.reviews);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const addReview = useCallback(() => {
     // Unauthenticated client-side review submission is disabled.

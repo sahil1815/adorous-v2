@@ -6,7 +6,68 @@ import { STORE_CONFIG } from '@/lib/storeConfig';
 
 export const dynamic = 'force-dynamic';
 
-async function loadPublicCatalog() {
+interface McpCatalogItem {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  categoryLabel: string;
+  tagline: string;
+  description: string;
+  price: number;
+  originalPrice: number | null;
+  inStock: boolean;
+  stockQty: number | null;
+  details: string[];
+  piecesIncluded: string[];
+  colorways: Array<{ name: string; inStock: boolean }>;
+  sizes: unknown;
+}
+
+function normalizeMcpItem(p: {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  categoryLabel?: string | null;
+  tagline?: string | null;
+  description?: string | null;
+  price: number;
+  originalPrice?: number | null;
+  inStock?: boolean | null;
+  stockQty?: number | null;
+  details?: Array<string | { text: string }>;
+  piecesIncluded?: Array<string | { text: string }>;
+  colorways?: Array<{ name: string; inStock?: boolean }>;
+  sizes?: unknown;
+}): McpCatalogItem {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    category: p.category,
+    categoryLabel: p.categoryLabel || p.category,
+    tagline: p.tagline || '',
+    description: p.description || '',
+    price: p.price,
+    originalPrice: p.originalPrice ?? null,
+    inStock: p.inStock ?? true,
+    stockQty: p.stockQty ?? null,
+    details: Array.isArray(p.details)
+      ? p.details.map((d) => (typeof d === 'string' ? d : d.text))
+      : [],
+    piecesIncluded: Array.isArray(p.piecesIncluded)
+      ? p.piecesIncluded.map((pi) => (typeof pi === 'string' ? pi : pi.text))
+      : [],
+    colorways: (p.colorways || []).map((c) => ({
+      name: c.name,
+      inStock: c.inStock ?? true,
+    })),
+    sizes: p.sizes ?? [],
+  };
+}
+
+async function loadPublicCatalog(): Promise<McpCatalogItem[]> {
   try {
     const dbProducts = await prisma.product.findMany({
       where: { isHidden: false },
@@ -18,12 +79,12 @@ async function loadPublicCatalog() {
       orderBy: [{ featuredRank: 'asc' }, { createdAt: 'asc' }],
     });
     if (dbProducts && dbProducts.length > 0) {
-      return dbProducts;
+      return dbProducts.map(normalizeMcpItem);
     }
   } catch (err) {
     console.warn('[/api/mcp] DB query failed, falling back to static catalogue:', err);
   }
-  return PRODUCTS.filter((p) => !p.isHidden);
+  return PRODUCTS.filter((p) => !p.isHidden).map(normalizeMcpItem);
 }
 
 export async function OPTIONS() {
@@ -213,16 +274,9 @@ export async function POST(req: Request) {
                     currency: 'BDT',
                     inStock: isProductAvailable(p),
                     description: p.description,
-                    details: Array.isArray(p.details)
-                      ? p.details.map((d: any) => (typeof d === 'string' ? d : d.text))
-                      : [],
-                    piecesIncluded: Array.isArray(p.piecesIncluded)
-                      ? p.piecesIncluded.map((pi: any) => (typeof pi === 'string' ? pi : pi.text))
-                      : [],
-                    colorways: (p.colorways || []).map((c: any) => ({
-                      name: c.name,
-                      inStock: c.inStock ?? true,
-                    })),
+                    details: p.details,
+                    piecesIncluded: p.piecesIncluded,
+                    colorways: p.colorways,
                     sizes: p.sizes,
                     url: `${STORE_CONFIG.siteUrl}/${p.category}/${p.slug}`,
                   },
@@ -299,10 +353,10 @@ export async function POST(req: Request) {
       id,
       error: { code: -32601, message: `Method '${method}' not found` },
     }, { headers: corsHeaders });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return NextResponse.json({
       jsonrpc: '2.0',
-      error: { code: -32700, message: 'Parse error', data: err?.message },
+      error: { code: -32700, message: 'Parse error', data: (err as Error)?.message },
     }, { status: 400 });
   }
 }
