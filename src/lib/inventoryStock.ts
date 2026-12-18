@@ -118,7 +118,7 @@ export async function restoreStockInventoryInTx(
 export async function deductStockInventoryInTx(
   tx: Prisma.TransactionClient,
   items: { productId?: string | null; quantity: number }[],
-  options?: { strictAvailability?: boolean }
+  options?: { strictAvailability?: boolean; actionLabel?: string }
 ): Promise<StockAdjustmentResult> {
   const qtyByProduct = aggregateTrackedItems(items);
   if (qtyByProduct.size === 0) {
@@ -138,6 +138,7 @@ export async function deductStockInventoryInTx(
   });
 
   const strict = Boolean(options?.strictAvailability);
+  const actionLabel = options?.actionLabel || 'reactivate order';
 
   if (strict) {
     for (const product of products) {
@@ -148,7 +149,7 @@ export async function deductStockInventoryInTx(
         (product.stockQty !== null && product.stockQty < requiredQty)
       ) {
         throw new InsufficientStockError(
-          `Cannot reactivate order: "${product.name}" has ${Math.max(0, product.stockQty ?? 0)} pcs in stock (requires ${requiredQty}).`
+          `Cannot ${actionLabel}: "${product.name}" has ${Math.max(0, product.stockQty ?? 0)} pcs in stock (requires ${requiredQty}).`
         );
       }
     }
@@ -173,7 +174,7 @@ export async function deductStockInventoryInTx(
       });
       if (updated.count === 0) {
         throw new InsufficientStockError(
-          `Cannot reactivate order: "${product.name}" does not have enough stock (${delta} required).`
+          `Cannot ${actionLabel}: "${product.name}" does not have enough stock (${delta} required).`
         );
       }
       await tx.product.updateMany({
@@ -217,7 +218,7 @@ export async function deductStockInventory(
   items: { productId: string | null; quantity: number }[]
 ): Promise<{ success: boolean; error?: string; affectedProducts?: AffectedStockProduct[] }> {
   try {
-    if (!process.env.DATABASE_URL) return { success: true, affectedProducts: [] };
+    if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_POOLED) return { success: true, affectedProducts: [] };
     const result = await prisma.$transaction((tx) =>
       deductStockInventoryInTx(tx, items, { strictAvailability: false })
     );

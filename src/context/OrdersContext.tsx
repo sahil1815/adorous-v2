@@ -6,6 +6,7 @@ import {
   createOrder, 
   updateOrderStatus as updateOrderStatusDb,
   UpdateOrderStatusResult,
+  UpdateOrderItemProductResult,
   updateOrderPaymentStatus as updateOrderPaymentStatusDb,
   updateOrderCodAmount as updateOrderCodAmountDb,
   updateOrderCourier as updateOrderCourierDb,
@@ -124,7 +125,7 @@ interface OrdersContextType {
     customGrandTotal?: number;
     customShippingFee?: number;
     customNote?: string;
-  }) => Promise<{ success: boolean; error?: string }>;
+  }) => Promise<UpdateOrderItemProductResult>;
   updateOrderShippingFee: (orderId: string, shippingFee: number, customGrandTotal?: number) => Promise<{ success: boolean; error?: string }>;
   updateOrderTotals: (orderId: string, grandTotal: number, discountAmount?: number, subtotal?: number, shippingFee?: number) => Promise<{ success: boolean; error?: string }>;
   getOrderByIdOrPhone: (query: string) => AdminOrder | undefined;
@@ -299,6 +300,8 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     customGrandTotal?: number,
     customShippingFee?: number
   ) => {
+    const previousOrder = orders.find((o) => o.orderId === orderId);
+
     // Optimistic update
     setOrders(prev =>
       prev.map(o => {
@@ -319,6 +322,9 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
             ? customGrandTotal
             : Math.max(0, Math.round(newSubtotal - (newDiscount || 0) + finalShip));
+        const isOnline =
+          o.paymentMethod?.toLowerCase().includes('online') ||
+          o.paymentMethod?.toLowerCase().includes('bkash');
 
         return {
           ...o,
@@ -327,6 +333,7 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           discountAmount: newDiscount,
           shippingFee: finalShip,
           grandTotal: newGrandTotal,
+          codAmount: isOnline ? 0 : newGrandTotal,
         };
       })
     );
@@ -334,6 +341,11 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     const res = await updateOrderItemQuantityDb(orderId, itemId, newQuantity, customGrandTotal, customShippingFee);
     if (res.success) {
       await Promise.all([refreshOrders(), syncProductsAfterOrderChange()]);
+    } else {
+      if (previousOrder) {
+        setOrders(prev => prev.map(o => (o.orderId === orderId ? previousOrder : o)));
+      }
+      await refreshOrders();
     }
     return res;
   };
@@ -360,9 +372,10 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
     customGrandTotal?: number;
     customShippingFee?: number;
     customNote?: string;
-  }) => {
+  }): Promise<UpdateOrderItemProductResult> => {
     const { orderId, itemId, newProduct, newColor, newSize, newSet, newQuantity, customUnitPrice, customGrandTotal, customShippingFee, customNote } = payload;
     const unitPrice = typeof customUnitPrice === 'number' && !isNaN(customUnitPrice) ? customUnitPrice : newProduct.price;
+    const previousOrder = orders.find((o) => o.orderId === orderId);
 
     // Optimistic update
     setOrders(prev =>
@@ -403,6 +416,9 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
             ? customGrandTotal
             : Math.max(0, Math.round(newSubtotal - (newDiscount || 0) + finalShip));
+        const isOnline =
+          o.paymentMethod?.toLowerCase().includes('online') ||
+          o.paymentMethod?.toLowerCase().includes('bkash');
 
         return {
           ...o,
@@ -411,13 +427,19 @@ export function OrdersProvider({ children }: { children: React.ReactNode }) {
           discountAmount: newDiscount,
           shippingFee: finalShip,
           grandTotal: newGrandTotal,
+          codAmount: isOnline ? 0 : newGrandTotal,
         };
       })
     );
 
     const res = await updateOrderItemProductDb(payload);
     if (res.success) {
-      await Promise.all([refreshOrders(), syncProductsAfterOrderChange()]);
+      await Promise.all([refreshOrders(), syncProductsAfterOrderChange(res.affectedProductIds)]);
+    } else {
+      if (previousOrder) {
+        setOrders(prev => prev.map(o => (o.orderId === orderId ? previousOrder : o)));
+      }
+      await refreshOrders();
     }
     return res;
   };

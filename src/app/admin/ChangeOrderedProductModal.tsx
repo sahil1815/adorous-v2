@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Image from 'next/image';
 import { Product, Colorway } from '@/types';
 import { AdminOrder, AdminOrderItem, useOrders } from '@/context/OrdersContext';
+import { UpdateOrderItemProductResult } from '@/app/actions/orderActions';
 import { formatPrice } from '@/lib/formatPrice';
 import { getDistrictDeliveryFee } from '@/data/districts';
 import {
@@ -28,7 +29,7 @@ interface ChangeOrderedProductModalProps {
   targetItem: AdminOrderItem;
   targetIndex: number;
   availableProducts: Product[];
-  onSuccess?: () => void;
+  onSuccess?: (res: UpdateOrderItemProductResult) => void;
 }
 
 export default function ChangeOrderedProductModal({
@@ -120,6 +121,8 @@ export default function ChangeOrderedProductModal({
         galleryImages: [targetItem.product.featuredImage],
         featuredRank: 1,
         seoKeywords: [],
+        inStock: true,
+        stockQty: null,
       });
       setUnitPrice(targetItem.product.price);
       setSelectedColor({
@@ -233,6 +236,24 @@ export default function ChangeOrderedProductModal({
   const oldItemTotal = targetItem.product.price * targetItem.quantity;
   const itemDiff = newItemTotal - oldItemTotal;
 
+  const isOrderActive = order.status !== 'cancelled' && order.status !== 'returned';
+  const isSameProduct = Boolean(
+    selectedProduct &&
+      (selectedProduct.id === targetItem.product.id ||
+        (selectedProduct.slug && selectedProduct.slug === targetItem.product.slug))
+  );
+  const requiredStockUnits = isSameProduct
+    ? Math.max(0, quantity - (targetItem.quantity || 1))
+    : quantity;
+  const hasInsufficientStock = Boolean(
+    isOrderActive &&
+      selectedProduct &&
+      requiredStockUnits > 0 &&
+      (selectedProduct.inStock === false ||
+        (typeof selectedProduct.stockQty === 'number' &&
+          selectedProduct.stockQty < requiredStockUnits))
+  );
+
   // Save handler
   const handleConfirmSwap = async () => {
     if (!selectedProduct) {
@@ -245,6 +266,12 @@ export default function ChangeOrderedProductModal({
     }
     if (quantity < 1) {
       setErrorMsg('Quantity must be at least 1.');
+      return;
+    }
+    if (hasInsufficientStock) {
+      setErrorMsg(
+        `Insufficient stock for "${selectedProduct.name}": ${Math.max(0, selectedProduct.stockQty ?? 0)} pcs available, ${requiredStockUnits} required.`
+      );
       return;
     }
 
@@ -282,7 +309,7 @@ export default function ChangeOrderedProductModal({
         return;
       }
 
-      if (onSuccess) onSuccess();
+      if (onSuccess) onSuccess(res);
       onClose();
     } catch (err: any) {
       console.error('Error in handleConfirmSwap:', err);
@@ -457,6 +484,12 @@ export default function ChangeOrderedProductModal({
               ) : (
                 filteredProducts.map((p) => {
                   const isChosen = selectedProduct?.id === p.id;
+                  const isSoldOut =
+                    p.inStock === false || (typeof p.stockQty === 'number' && p.stockQty <= 0);
+                  const isLowStock =
+                    !isSoldOut && typeof p.stockQty === 'number' && p.stockQty > 0 && p.stockQty <= 3;
+                  const isTrackedInStock =
+                    !isSoldOut && typeof p.stockQty === 'number' && p.stockQty > 3;
 
                   return (
                     <button
@@ -466,6 +499,8 @@ export default function ChangeOrderedProductModal({
                       className={`text-left p-2 rounded-xs border transition-all flex items-center space-x-2.5 relative group ${
                         isChosen
                           ? 'bg-gold/15 border-gold shadow-xs'
+                          : isSoldOut
+                          ? 'bg-[#151515] border-rose-500/20 opacity-75 hover:border-rose-500/40'
                           : 'bg-[#181818] border-white/5 hover:border-gold/40 hover:bg-[#202020]'
                       }`}
                     >
@@ -493,6 +528,25 @@ export default function ChangeOrderedProductModal({
                           <span className="font-semibold text-gold tabular-nums">
                             ৳{formatPrice(p.price)}
                           </span>
+                        </div>
+                        <div className="mt-1">
+                          {isSoldOut ? (
+                            <span className="inline-block px-1.5 py-0.2 rounded-xs text-[9px] font-bold bg-rose-950/80 text-rose-300 border border-rose-500/40">
+                              Sold Out (0)
+                            </span>
+                          ) : isLowStock ? (
+                            <span className="inline-block px-1.5 py-0.2 rounded-xs text-[9px] font-bold bg-amber-950/80 text-amber-300 border border-amber-500/40 tabular-nums">
+                              {p.stockQty} left
+                            </span>
+                          ) : isTrackedInStock ? (
+                            <span className="inline-block px-1.5 py-0.2 rounded-xs text-[9px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 tabular-nums">
+                              {p.stockQty} in stock
+                            </span>
+                          ) : (
+                            <span className="inline-block px-1.5 py-0.2 rounded-xs text-[9px] font-medium bg-white/5 text-zinc-400 border border-white/10">
+                              Unlimited
+                            </span>
+                          )}
                         </div>
                       </div>
                       {isChosen && (
@@ -669,6 +723,23 @@ export default function ChangeOrderedProductModal({
             </div>
           )}
 
+          {/* Insufficient Stock Warning */}
+          {hasInsufficientStock && selectedProduct && (
+            <div className="p-3 bg-rose-950/60 border border-rose-500/50 rounded-xs flex items-start space-x-2.5 text-xs text-rose-200">
+              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <span className="font-bold text-rose-300">Insufficient inventory:</span>{' '}
+                <span>
+                  &ldquo;{selectedProduct.name}&rdquo; has{' '}
+                  <strong>{Math.max(0, selectedProduct.stockQty ?? 0)}</strong> unit
+                  {(selectedProduct.stockQty ?? 0) === 1 ? '' : 's'} available, but this{' '}
+                  {isSameProduct ? 'quantity increase' : 'swap'} requires{' '}
+                  <strong>{requiredStockUnits}</strong>. Restock in Inventory or choose another product.
+                </span>
+              </div>
+            </div>
+          )}
+
           {/* Delivery & Financials Breakdown */}
           <div className="bg-[#181818] p-3.5 rounded-xs border border-white/10 space-y-3">
             <div className="flex items-center justify-between border-b border-white/5 pb-2">
@@ -792,7 +863,7 @@ export default function ChangeOrderedProductModal({
             <button
               type="button"
               onClick={handleConfirmSwap}
-              disabled={isSaving || !selectedProduct}
+              disabled={isSaving || !selectedProduct || hasInsufficientStock}
               className="px-4 py-1.5 bg-gold hover:bg-gold-light text-ink font-semibold text-xs rounded-xs uppercase tracking-wider flex items-center space-x-1.5 shadow-sm transition-all disabled:opacity-50"
             >
               {isSaving ? (

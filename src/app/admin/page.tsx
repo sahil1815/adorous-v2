@@ -50,6 +50,8 @@ function fromDbProduct(p: any): Product {
       image: cw.image || null,
     })),
     sizes: p.sizes,
+    hasSetPricing: Boolean(p.hasSetPricing),
+    setTiers: p.setTiers,
     featuredImage: p.featuredImage,
     galleryImages: Array.isArray(p.galleryImages)
       ? p.galleryImages.map((g: any) => (typeof g === 'string' ? g : g.url))
@@ -289,16 +291,31 @@ function AdminOrdersDesk() {
     if (!editingItemQuantity) return;
     setIsSavingQuantity(true);
     try {
-      await updateOrderItemQuantity(
+      const res = await updateOrderItemQuantity(
         orderId,
         itemId,
         editingItemQuantity.quantity,
         editingItemQuantity.customTotal,
         editingItemQuantity.shippingFee
       );
+      if (!res.success) {
+        showStatusToast(res.error || 'Failed to update quantity', 'error');
+        return;
+      }
+      getAllProducts(true)
+        .then((serverProducts) => {
+          if (serverProducts && serverProducts.length > 0) {
+            setAvailableProducts(serverProducts.map(fromDbProduct));
+          }
+        })
+        .catch(() => {});
       setEditingItemQuantity(null);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Failed to update quantity:', err);
+      showStatusToast(
+        err instanceof Error ? err.message : 'Failed to update quantity',
+        'error'
+      );
     } finally {
       setIsSavingQuantity(false);
     }
@@ -691,6 +708,44 @@ function AdminOrdersDesk() {
           targetItem={swappingProductState.item}
           targetIndex={swappingProductState.index}
           availableProducts={availableProducts.length > 0 ? availableProducts : PRODUCTS}
+          onSuccess={(res) => {
+            const swappedOrderId = swappingProductState.order.orderId;
+            getAllProducts(true)
+              .then((serverProducts) => {
+                if (serverProducts && serverProducts.length > 0) {
+                  setAvailableProducts(serverProducts.map(fromDbProduct));
+                }
+              })
+              .catch(() => {});
+
+            const parts: string[] = [];
+            if ((res.restoredUnits ?? 0) > 0) {
+              parts.push(
+                `+${res.restoredUnits} restored${
+                  res.restoredProductName ? ` to "${res.restoredProductName}"` : ''
+                }`
+              );
+            }
+            if ((res.deductedUnits ?? 0) > 0) {
+              parts.push(
+                `-${res.deductedUnits} deducted${
+                  res.deductedProductName ? ` from "${res.deductedProductName}"` : ''
+                }`
+              );
+            }
+
+            if (parts.length > 0) {
+              showStatusToast(
+                `Product swapped on ${swappedOrderId} — ${parts.join(', ')}.`,
+                'success'
+              );
+            } else {
+              showStatusToast(
+                `Product updated on ${swappedOrderId} (no tracked inventory adjustment needed).`,
+                'info'
+              );
+            }
+          }}
         />
       )}
 

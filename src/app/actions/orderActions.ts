@@ -939,6 +939,20 @@ export async function deleteOrder(orderId: string) {
   }
 }
 
+export interface UpdateOrderItemProductResult {
+  success: boolean;
+  error?: string;
+  newSubtotal?: number;
+  newDiscount?: number | null;
+  finalShippingFee?: number;
+  finalGrandTotal?: number;
+  restoredUnits?: number;
+  deductedUnits?: number;
+  restoredProductName?: string;
+  deductedProductName?: string;
+  affectedProductIds?: string[];
+}
+
 export async function updateOrderItemQuantity(
   orderId: string,
   itemId: string,
@@ -956,115 +970,142 @@ export async function updateOrderItemQuantity(
       return { success: false, error: 'Quantity must be at least 1' };
     }
 
-    const order = await prisma.order.findUnique({
-      where: { orderId },
-      include: { items: true },
-    });
-
-    if (!order) {
-      return { success: false, error: 'Order not found' };
+    if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_POOLED) {
+      return { success: true };
     }
 
-    // Match item by id or fallback to item-index or first item
-    let targetItem = order.items.find((i) => i.id === itemId);
-    if (!targetItem && typeof itemId === 'string' && itemId.startsWith('item-')) {
-      const idx = parseInt(itemId.replace('item-', ''), 10);
-      if (!isNaN(idx) && order.items[idx]) {
-        targetItem = order.items[idx];
-      }
-    }
-    if (!targetItem) {
-      targetItem = order.items[0];
-    }
-    if (!targetItem) {
-      return { success: false, error: 'Order item not found' };
-    }
-
-    const oldQuantity = targetItem.quantity;
-    const quantityDiff = newQuantity - oldQuantity;
-
-    // 1. Calculate new subtotal
-    const newSubtotal = order.items.reduce((sum, item) => {
-      const q = item.id === targetItem.id ? newQuantity : item.quantity;
-      return sum + item.price * q;
-    }, 0);
-
-    // 2. Calculate proportional discount
-    let newDiscount = order.discountAmount;
-    if (order.subtotal > 0 && typeof order.discountAmount === 'number' && order.discountAmount > 0) {
-      const discountRatio = order.discountAmount / order.subtotal;
-      newDiscount = Math.round(newSubtotal * discountRatio);
-    }
-
-    // 3. Determine shipping fee
-    let finalShippingFee = order.shippingFee;
-    if (typeof customShippingFee === 'number' && !isNaN(customShippingFee) && customShippingFee >= 0) {
-      finalShippingFee = customShippingFee;
-    }
-
-    // 4. Calculate new grand total
-    const calculatedGrandTotal = Math.max(
-      0,
-      Math.round(newSubtotal - (newDiscount || 0) + finalShippingFee)
-    );
-
-    const finalGrandTotal =
-      typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
-        ? customGrandTotal
-        : calculatedGrandTotal;
-
-    // 5. Update database in transaction
-    await prisma.$transaction(async (tx) => {
-      // Update item quantity
-      await tx.orderItem.update({
-        where: { id: targetItem.id },
-        data: { quantity: newQuantity },
+    const txResult = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { orderId },
+        include: { items: true },
       });
 
-      // Update order totals & shipping fee
-      await tx.order.update({
-        where: { orderId },
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      // Match item by id or fallback to item-index or first item
+      let targetItem = order.items.find((i) => i.id === itemId);
+      if (!targetItem && typeof itemId === 'string' && itemId.startsWith('item-')) {
+        const idx = parseInt(itemId.replace('item-', ''), 10);
+        if (!isNaN(idx) && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
+      }
+      if (!targetItem) {
+        targetItem = order.items[0];
+      }
+      if (!targetItem) {
+        throw new Error('Order item not found');
+      }
+
+      const oldQuantity = targetItem.quantity;
+      const quantityDiff = newQuantity - oldQuantity;
+
+      // 1. Calculate new subtotal
+      const newSubtotal = order.items.reduce((sum, item) => {
+        const q = item.id === targetItem.id ? newQuantity : item.quantity;
+        return sum + item.price * q;
+      }, 0);
+
+      // 2. Calculate proportional discount
+      let newDiscount = order.discountAmount;
+      if (order.subtotal > 0 && typeof order.discountAmount === 'number' && order.discountAmount > 0) {
+        const discountRatio = order.discountAmount / order.subtotal;
+        newDiscount = Math.round(newSubtotal * discountRatio);
+      }
+
+      // 3. Determine shipping fee
+      let finalShippingFee = order.shippingFee;
+      if (typeof customShippingFee === 'number' && !isNaN(customShippingFee) && customShippingFee >= 0) {
+        finalShippingFee = customShippingFee;
+      }
+
+      // 4. Calculate new grand total & COD amount
+      const calculatedGrandTotal = Math.max(
+        0,
+        Math.round(newSubtotal - (newDiscount || 0) + finalShippingFee)
+      );
+
+      const finalGrandTotal =
+        typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
+          ? customGrandTotal
+          : calculatedGrandTotal;
+
+      const isOnlinePayment =
+        order.paymentMethod?.toLowerCase().includes('online') ||
+        order.paymentMethod?.toLowerCase().includes('bkash');
+      const finalCodAmount = isOnlinePayment ? 0 : finalGrandTotal;
+
+      // 5. Update item & order with optimistic concurrency guards
+      const updatedItem = await tx.orderItem.updateMany({
+        where: { id: targetItem.id, quantity: oldQuantity },
+        data: { quantity: newQuantity },
+      });
+      if (updatedItem.count === 0) {
+        throw new Error(
+          'Order item was updated simultaneously by another request. Please refresh and try again.'
+        );
+      }
+
+      const updatedOrder = await tx.order.updateMany({
+        where: { orderId, status: order.status },
         data: {
           subtotal: newSubtotal,
           discountAmount: newDiscount,
           shippingFee: finalShippingFee,
           grandTotal: finalGrandTotal,
+          codAmount: finalCodAmount,
         },
       });
+      if (updatedOrder.count === 0) {
+        throw new Error(
+          'Order status changed simultaneously. Please refresh and try again.'
+        );
+      }
 
       // 6. Adjust product stock if tracked and order is currently active (not cancelled/returned)
+      const affectedProducts: AffectedStockProduct[] = [];
       const shouldAdjustStock = !isStockRestoredOrderStatus(order.status);
       if (shouldAdjustStock && targetItem.productId && quantityDiff !== 0) {
         if (quantityDiff < 0) {
-          await restoreStockInventoryInTx(tx, [
+          const stockRes = await restoreStockInventoryInTx(tx, [
             { productId: targetItem.productId, quantity: Math.abs(quantityDiff) },
           ]);
+          affectedProducts.push(...stockRes.affectedProducts);
         } else if (quantityDiff > 0) {
-          await deductStockInventoryInTx(
+          const stockRes = await deductStockInventoryInTx(
             tx,
             [{ productId: targetItem.productId, quantity: quantityDiff }],
-            { strictAvailability: false }
+            { strictAvailability: true, actionLabel: 'increase item quantity' }
           );
+          affectedProducts.push(...stockRes.affectedProducts);
         }
       }
+
+      return {
+        newSubtotal,
+        newDiscount,
+        finalShippingFee,
+        finalGrandTotal,
+        affectedProducts,
+      };
     });
 
-    try {
-      revalidatePath('/admin');
-      revalidatePath('/admin/inventory');
-      revalidatePath('/track-order');
-    } catch {}
+    revalidateStockAffectedPaths(txResult.affectedProducts);
 
     return {
       success: true,
-      newSubtotal,
-      newDiscount,
-      finalShippingFee,
-      finalGrandTotal,
+      newSubtotal: txResult.newSubtotal,
+      newDiscount: txResult.newDiscount,
+      finalShippingFee: txResult.finalShippingFee,
+      finalGrandTotal: txResult.finalGrandTotal,
     };
-  } catch (error: any) {
-    console.error('[updateOrderItemQuantity] Error:', error);
-    return { success: false, error: error?.message || 'Failed to update item quantity' };
+  } catch (error: unknown) {
+    if (!(error instanceof InsufficientStockError)) {
+      console.error('[updateOrderItemQuantity] Error:', error);
+    }
+    return { success: false, error: (error as Error)?.message || 'Failed to update item quantity' };
   }
 }
 
@@ -1102,7 +1143,7 @@ export async function updateOrderItemProduct({
   customShippingFee?: number;
   customNote?: string;
   newSet?: string;
-}) {
+}): Promise<UpdateOrderItemProductResult> {
   const session = await verifyAdminSession();
   if (!session) {
     return { success: false, error: 'Unauthorized: Admin authentication required.' };
@@ -1113,93 +1154,109 @@ export async function updateOrderItemProduct({
       return { success: false, error: 'Quantity must be at least 1' };
     }
 
-    if (!process.env.DATABASE_URL) {
+    if (!process.env.DATABASE_URL && !process.env.DATABASE_URL_POOLED) {
       return { success: true };
     }
 
-    const order = await prisma.order.findUnique({
-      where: { orderId },
-      include: { items: true },
-    });
+    const txResult = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({
+        where: { orderId },
+        include: { items: true },
+      });
 
-    if (!order) {
-      return { success: false, error: 'Order not found' };
-    }
-
-    // Match item by id or fallback to item-index or first item
-    let targetItem = order.items.find((i) => i.id === itemId);
-    if (!targetItem && typeof itemId === 'string' && itemId.startsWith('item-')) {
-      const idx = parseInt(itemId.replace('item-', ''), 10);
-      if (!isNaN(idx) && order.items[idx]) {
-        targetItem = order.items[idx];
+      if (!order) {
+        throw new Error('Order not found');
       }
-    }
-    if (!targetItem) {
-      targetItem = order.items[0];
-    }
-    if (!targetItem) {
-      return { success: false, error: 'Order item not found' };
-    }
 
-    const oldQuantity = targetItem.quantity;
-    const oldProductId = targetItem.productId;
-
-    const unitPrice =
-      typeof customUnitPrice === 'number' && !isNaN(customUnitPrice) && customUnitPrice >= 0
-        ? customUnitPrice
-        : newProduct.price;
-
-    // 1. Calculate new subtotal
-    const newSubtotal = order.items.reduce((sum, item) => {
-      if (item.id === targetItem.id) {
-        return sum + unitPrice * newQuantity;
+      // Match item by id or fallback to item-index or first item
+      let targetItem = order.items.find((i) => i.id === itemId);
+      if (!targetItem && typeof itemId === 'string' && itemId.startsWith('item-')) {
+        const idx = parseInt(itemId.replace('item-', ''), 10);
+        if (!isNaN(idx) && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
       }
-      return sum + item.price * item.quantity;
-    }, 0);
+      if (!targetItem) {
+        targetItem = order.items[0];
+      }
+      if (!targetItem) {
+        throw new Error('Order item not found');
+      }
 
-    // 2. Calculate proportional discount if voucher was used
-    let newDiscount = order.discountAmount;
-    if (order.subtotal > 0 && typeof order.discountAmount === 'number' && order.discountAmount > 0) {
-      const discountRatio = order.discountAmount / order.subtotal;
-      newDiscount = Math.round(newSubtotal * discountRatio);
-    }
+      const oldQuantity = targetItem.quantity;
+      const oldProductId = targetItem.productId;
 
-    // 3. Determine shipping fee
-    let finalShippingFee = order.shippingFee;
-    if (typeof customShippingFee === 'number' && !isNaN(customShippingFee) && customShippingFee >= 0) {
-      finalShippingFee = customShippingFee;
-    }
+      const unitPrice =
+        typeof customUnitPrice === 'number' && !isNaN(customUnitPrice) && customUnitPrice >= 0
+          ? customUnitPrice
+          : newProduct.price;
 
-    // 4. Calculate new grand total
-    const calculatedGrandTotal = Math.max(
-      0,
-      Math.round(newSubtotal - (newDiscount || 0) + finalShippingFee)
-    );
+      // 1. Calculate new subtotal
+      const newSubtotal = order.items.reduce((sum, item) => {
+        if (item.id === targetItem.id) {
+          return sum + unitPrice * newQuantity;
+        }
+        return sum + item.price * item.quantity;
+      }, 0);
 
-    const finalGrandTotal =
-      typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
-        ? customGrandTotal
-        : calculatedGrandTotal;
+      // 2. Calculate proportional discount if voucher was used
+      let newDiscount = order.discountAmount;
+      if (order.subtotal > 0 && typeof order.discountAmount === 'number' && order.discountAmount > 0) {
+        const discountRatio = order.discountAmount / order.subtotal;
+        newDiscount = Math.round(newSubtotal * discountRatio);
+      }
 
-    // 5. Verify if newProduct.id exists in DB to prevent foreign key errors
-    let validProductId: string | null = null;
-    if (newProduct.id) {
-      try {
-        const found = await prisma.product.findUnique({
-          where: { id: newProduct.id },
+      // 3. Determine shipping fee
+      let finalShippingFee = order.shippingFee;
+      if (typeof customShippingFee === 'number' && !isNaN(customShippingFee) && customShippingFee >= 0) {
+        finalShippingFee = customShippingFee;
+      }
+
+      // 4. Calculate new grand total & COD amount
+      const calculatedGrandTotal = Math.max(
+        0,
+        Math.round(newSubtotal - (newDiscount || 0) + finalShippingFee)
+      );
+
+      const finalGrandTotal =
+        typeof customGrandTotal === 'number' && !isNaN(customGrandTotal) && customGrandTotal >= 0
+          ? customGrandTotal
+          : calculatedGrandTotal;
+
+      const isOnlinePayment =
+        order.paymentMethod?.toLowerCase().includes('online') ||
+        order.paymentMethod?.toLowerCase().includes('bkash');
+      const finalCodAmount = isOnlinePayment ? 0 : finalGrandTotal;
+
+      // 5. Resolve validProductId inside transaction (id first, then slug fallback)
+      let validProductId: string | null = null;
+      const reqId = typeof newProduct.id === 'string' ? newProduct.id.trim() : '';
+      if (reqId && reqId !== 'unknown') {
+        const foundById = await tx.product.findUnique({
+          where: { id: reqId },
           select: { id: true },
         });
-        if (found) {
-          validProductId = found.id;
+        if (foundById) {
+          validProductId = foundById.id;
         }
-      } catch {}
-    }
+      }
+      if (!validProductId && typeof newProduct.slug === 'string' && newProduct.slug.trim()) {
+        const foundBySlug = await tx.product.findUnique({
+          where: { slug: newProduct.slug.trim().toLowerCase() },
+          select: { id: true },
+        });
+        if (foundBySlug) {
+          validProductId = foundBySlug.id;
+        }
+      }
 
-    // 6. Update database in transaction
-    await prisma.$transaction(async (tx) => {
-      // Update item
-      await tx.orderItem.update({
-        where: { id: targetItem.id },
+      // 6. Update item & order with optimistic concurrency guards
+      const updatedItem = await tx.orderItem.updateMany({
+        where: {
+          id: targetItem.id,
+          productId: oldProductId,
+          quantity: oldQuantity,
+        },
         data: {
           productId: validProductId,
           productName: newProduct.name,
@@ -1209,71 +1266,115 @@ export async function updateOrderItemProduct({
           colorName: newColor.name,
           colorHex: newColor.hex,
           selectedSize: newSize || null,
-          selectedSet: newSet !== undefined ? (newSet || null) : (targetItem as any).selectedSet,
+          selectedSet: newSet !== undefined ? (newSet || null) : targetItem.selectedSet,
           customNote: customNote !== undefined ? (customNote || null) : targetItem.customNote,
         },
       });
+      if (updatedItem.count === 0) {
+        throw new Error(
+          'Order item was updated simultaneously by another request. Please refresh and try again.'
+        );
+      }
 
-      // Update order totals & shipping fee
-      await tx.order.update({
-        where: { orderId },
+      const updatedOrder = await tx.order.updateMany({
+        where: { orderId, status: order.status },
         data: {
           subtotal: newSubtotal,
           discountAmount: newDiscount,
           shippingFee: finalShippingFee,
           grandTotal: finalGrandTotal,
+          codAmount: finalCodAmount,
         },
       });
+      if (updatedOrder.count === 0) {
+        throw new Error(
+          'Order status changed simultaneously. Please refresh and try again.'
+        );
+      }
 
       // 7. Adjust inventory stocks if tracked and order is currently active (not cancelled/returned)
+      const affectedProductsMap = new Map<string, AffectedStockProduct>();
+      let restoredUnits = 0;
+      let deductedUnits = 0;
+      let restoredProductName: string | undefined;
+      let deductedProductName: string | undefined;
+
       const shouldAdjustStock = !isStockRestoredOrderStatus(order.status);
       if (shouldAdjustStock) {
         if (oldProductId && validProductId && oldProductId === validProductId) {
           const diff = newQuantity - oldQuantity;
           if (diff < 0) {
-            await restoreStockInventoryInTx(tx, [
+            const stockRes = await restoreStockInventoryInTx(tx, [
               { productId: validProductId, quantity: Math.abs(diff) },
             ]);
+            restoredUnits = stockRes.adjustedUnits;
+            restoredProductName = stockRes.affectedProducts[0]?.name;
+            for (const p of stockRes.affectedProducts) affectedProductsMap.set(p.id, p);
           } else if (diff > 0) {
-            await deductStockInventoryInTx(
+            const stockRes = await deductStockInventoryInTx(
               tx,
               [{ productId: validProductId, quantity: diff }],
-              { strictAvailability: false }
+              { strictAvailability: true, actionLabel: 'increase item quantity' }
             );
+            deductedUnits = stockRes.adjustedUnits;
+            deductedProductName = stockRes.affectedProducts[0]?.name;
+            for (const p of stockRes.affectedProducts) affectedProductsMap.set(p.id, p);
           }
         } else {
           if (oldProductId) {
-            await restoreStockInventoryInTx(tx, [
+            const stockRes = await restoreStockInventoryInTx(tx, [
               { productId: oldProductId, quantity: oldQuantity },
             ]);
+            restoredUnits = stockRes.adjustedUnits;
+            restoredProductName = stockRes.affectedProducts[0]?.name;
+            for (const p of stockRes.affectedProducts) affectedProductsMap.set(p.id, p);
           }
           if (validProductId) {
-            await deductStockInventoryInTx(
+            const stockRes = await deductStockInventoryInTx(
               tx,
               [{ productId: validProductId, quantity: newQuantity }],
-              { strictAvailability: false }
+              { strictAvailability: true, actionLabel: 'swap to this product' }
             );
+            deductedUnits = stockRes.adjustedUnits;
+            deductedProductName = stockRes.affectedProducts[0]?.name;
+            for (const p of stockRes.affectedProducts) affectedProductsMap.set(p.id, p);
           }
         }
       }
+
+      const affectedProducts = Array.from(affectedProductsMap.values());
+      return {
+        newSubtotal,
+        newDiscount,
+        finalShippingFee,
+        finalGrandTotal,
+        restoredUnits,
+        deductedUnits,
+        restoredProductName,
+        deductedProductName,
+        affectedProducts,
+      };
     });
 
-    try {
-      revalidatePath('/admin');
-      revalidatePath('/admin/inventory');
-      revalidatePath('/track-order');
-    } catch {}
+    revalidateStockAffectedPaths(txResult.affectedProducts);
 
     return {
       success: true,
-      newSubtotal,
-      newDiscount,
-      finalShippingFee,
-      finalGrandTotal,
+      newSubtotal: txResult.newSubtotal,
+      newDiscount: txResult.newDiscount,
+      finalShippingFee: txResult.finalShippingFee,
+      finalGrandTotal: txResult.finalGrandTotal,
+      restoredUnits: txResult.restoredUnits,
+      deductedUnits: txResult.deductedUnits,
+      restoredProductName: txResult.restoredProductName,
+      deductedProductName: txResult.deductedProductName,
+      affectedProductIds: txResult.affectedProducts.map((p) => p.id),
     };
-  } catch (error: any) {
-    console.error('[updateOrderItemProduct] Error:', error);
-    return { success: false, error: error?.message || 'Failed to update order product' };
+  } catch (error: unknown) {
+    if (!(error instanceof InsufficientStockError)) {
+      console.error('[updateOrderItemProduct] Error:', error);
+    }
+    return { success: false, error: (error as Error)?.message || 'Failed to update order product' };
   }
 }
 
@@ -1306,11 +1407,16 @@ export async function updateOrderShippingFee(
         ? customGrandTotal
         : calculatedGrandTotal;
 
+    const isOnlinePayment =
+      order.paymentMethod?.toLowerCase().includes('online') ||
+      order.paymentMethod?.toLowerCase().includes('bkash');
+
     await prisma.order.update({
       where: { orderId },
       data: {
         shippingFee: fee,
         grandTotal: finalGrandTotal,
+        codAmount: isOnlinePayment ? 0 : finalGrandTotal,
       },
     });
 
@@ -1320,9 +1426,9 @@ export async function updateOrderShippingFee(
     } catch {}
 
     return { success: true, shippingFee: fee, grandTotal: finalGrandTotal };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[updateOrderShippingFee] Error:', error);
-    return { success: false, error: error?.message || 'Failed to update delivery fee' };
+    return { success: false, error: (error as Error)?.message || 'Failed to update delivery fee' };
   }
 }
 
@@ -1339,7 +1445,28 @@ export async function updateOrderTotals(
   }
 
   try {
-    const data: any = { grandTotal };
+    const existing = await prisma.order.findUnique({
+      where: { orderId },
+      select: { paymentMethod: true },
+    });
+    if (!existing) {
+      return { success: false, error: 'Order not found' };
+    }
+
+    const isOnlinePayment =
+      existing.paymentMethod?.toLowerCase().includes('online') ||
+      existing.paymentMethod?.toLowerCase().includes('bkash');
+
+    const data: {
+      grandTotal: number;
+      codAmount?: number;
+      discountAmount?: number;
+      subtotal?: number;
+      shippingFee?: number;
+    } = { grandTotal };
+    if (!isOnlinePayment) {
+      data.codAmount = grandTotal;
+    }
     if (typeof discountAmount === 'number') data.discountAmount = discountAmount;
     if (typeof subtotal === 'number') data.subtotal = subtotal;
     if (typeof shippingFee === 'number') data.shippingFee = shippingFee;
@@ -1355,9 +1482,9 @@ export async function updateOrderTotals(
     } catch {}
 
     return { success: true };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[updateOrderTotals] Error:', error);
-    return { success: false, error: error?.message || 'Failed to update order totals' };
+    return { success: false, error: (error as Error)?.message || 'Failed to update order totals' };
   }
 }
 
