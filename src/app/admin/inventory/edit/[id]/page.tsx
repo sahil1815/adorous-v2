@@ -74,6 +74,8 @@ export default function EditProductPage() {
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [activePreviewImage, setActivePreviewImage] = useState<string>('');
   const [customImageUrl, setCustomImageUrl] = useState('');
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
   // Details & Pieces
   const [details, setDetails] = useState<string[]>([]);
@@ -247,44 +249,80 @@ export default function EditProductPage() {
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
     const validFiles: File[] = [];
     for (let i = 0; i < files.length; i++) {
-      if (files[i].type.startsWith('image/')) {
-        validFiles.push(files[i]);
+      const f = files[i];
+      if (f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|avif)$/i.test(f.name)) {
+        validFiles.push(f);
       }
     }
+    e.target.value = '';
 
     if (validFiles.length === 0) {
-      setErrorMsg('Please select valid image files (PNG, JPG, or WEBP).');
+      setErrorMsg('Please select valid image files (JPG, PNG, WEBP, or HEIC).');
       return;
     }
 
-    let loadedCount = 0;
-    const newImages: string[] = [];
+    setIsUploadingImages(true);
+    setUploadNotice(null);
+    setErrorMsg(null);
 
-    validFiles.forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        newImages.push(result);
-        loadedCount++;
-        if (loadedCount === validFiles.length) {
-          setGalleryImages((prev) => [...prev, ...newImages]);
-          setActivePreviewImage(newImages[0]);
-          if (!featuredImage) {
-            setFeaturedImage(newImages[0]);
-          }
-          setErrorMsg(null);
+    const readAsDataUrl = (file: File) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as string);
+        reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+        reader.readAsDataURL(file);
+      });
+
+    try {
+      const uploadedUrls: string[] = [];
+      let usedLocalFallback = false;
+
+      for (const file of validFiles) {
+        if (usedLocalFallback) {
+          uploadedUrls.push(await readAsDataUrl(file));
+          continue;
         }
-      };
-      reader.readAsDataURL(file);
-    });
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('folder', 'products');
+        const res = await fetch('/api/admin/upload-image', { method: 'POST', body: formData });
+        const data = await res.json().catch(() => ({}));
 
-    e.target.value = '';
+        if (res.status === 503 && data?.code === 'R2_NOT_CONFIGURED') {
+          usedLocalFallback = true;
+          uploadedUrls.push(await readAsDataUrl(file));
+          continue;
+        }
+
+        if (!res.ok || !data?.success || !data?.url) {
+          throw new Error(data?.error || `Failed to upload ${file.name}.`);
+        }
+        uploadedUrls.push(data.url);
+      }
+
+      if (uploadedUrls.length > 0) {
+        setGalleryImages((prev) => [...prev, ...uploadedUrls]);
+        setActivePreviewImage(uploadedUrls[0]);
+        if (!featuredImage) {
+          setFeaturedImage(uploadedUrls[0]);
+        }
+        setUploadNotice(
+          usedLocalFallback
+            ? 'Cloudflare R2 keys not set yet on this server — image attached locally. Add R2 env vars to upload directly to media.adorousfashion.store.'
+            : `Uploaded ${uploadedUrls.length} photo(s) to Cloudflare R2`
+        );
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Image upload failed. Please try again.');
+    } finally {
+      setIsUploadingImages(false);
+    }
   };
 
   const handleAddCustomUrl = () => {
@@ -1155,15 +1193,28 @@ export default function EditProductPage() {
                     <span className="text-[11px] text-paper/80 font-semibold block">
                       Upload High-Resolution Photos (Select One or Multiple):
                     </span>
-                    <span className="text-[10px] text-gold font-medium">Multiple files supported</span>
+                    <span className="text-[10px] text-gold font-medium inline-flex items-center gap-1">
+                      {isUploadingImages ? (
+                        <>
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          <span>Optimizing &amp; uploading…</span>
+                        </>
+                      ) : (
+                        'Multiple files supported · R2 CDN'
+                      )}
+                    </span>
                   </div>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,.heic,.heif"
                     multiple
+                    disabled={isUploadingImages}
                     onChange={handleFileUpload}
-                    className="block w-full text-xs text-paper/70 file:mr-4 file:py-2 file:px-4 file:rounded-xs file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-ink hover:file:bg-gold-light cursor-pointer"
+                    className="block w-full text-xs text-paper/70 disabled:opacity-50 file:mr-4 file:py-2 file:px-4 file:rounded-xs file:border-0 file:text-xs file:font-semibold file:bg-gold file:text-ink hover:file:bg-gold-light cursor-pointer"
                   />
+                  {uploadNotice && (
+                    <p className="text-[11px] text-emerald-400 leading-relaxed">{uploadNotice}</p>
+                  )}
                   <p className="text-[10px] text-paper/40 leading-relaxed">
                     Strict still-life policy: Photos must feature the product on a warm stone plinth, velvet display stand, or flat-lay tray. No human faces, models, or hands.
                   </p>
@@ -1179,7 +1230,7 @@ export default function EditProductPage() {
                   <div className="flex space-x-2">
                     <input
                       type="url"
-                      placeholder="https://ik.imagekit.io/your-id/image.jpg"
+                      placeholder="https://media.adorousfashion.store/products/example.jpg"
                       value={customImageUrl}
                       onChange={(e) => setCustomImageUrl(e.target.value)}
                       onKeyDown={(e) => {
