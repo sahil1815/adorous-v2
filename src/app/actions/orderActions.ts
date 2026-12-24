@@ -1496,6 +1496,35 @@ export async function getNextOrderIdAction(): Promise<string> {
   return await generateNextOrderId();
 }
 
+function maskPublicName(fullName?: string | null): string {
+  const trimmed = (fullName || '').trim();
+  if (!trimmed) return 'Valued Patron';
+  return trimmed
+    .split(/\s+/)
+    .map((token) => {
+      if (token.length <= 1) return `${token}*`;
+      const stars = '*'.repeat(Math.max(2, Math.min(token.length - 1, 5)));
+      return `${token[0]}${stars}`;
+    })
+    .join(' ');
+}
+
+function maskPublicPhone(phone?: string | null): string {
+  const trimmed = (phone || '').trim();
+  if (!trimmed) return '';
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 6) return '******';
+  const lastThree = digits.slice(-3);
+  if (digits.startsWith('880') && digits.length >= 10) {
+    return `+880 ${digits.slice(3, 5)}****${lastThree}`;
+  }
+  return `${digits.slice(0, 3)}****${lastThree}`;
+}
+
+function maskPublicAddress(address?: string | null): string {
+  return (address || '').trim() ? 'Verified doorstep address (masked for privacy)' : '';
+}
+
 /**
  * Public, privacy-safe order tracking lookup by Order ID or Customer Phone.
  * Returns only tracking-relevant fields for the requested order.
@@ -1551,10 +1580,10 @@ export async function getPublicOrderTracking(query: string) {
           ? 0
           : (typeof (order as any).codAmount === 'number' ? (order as any).codAmount : order.grandTotal),
         customer: {
-          fullName: order.customer?.fullName || 'Valued Patron',
-          phone: order.customer?.phone || '',
+          fullName: maskPublicName(order.customer?.fullName),
+          phone: maskPublicPhone(order.customer?.phone),
           district: order.customer?.district || (isDhaka ? 'Dhaka' : 'Nationwide'),
-          address: order.customer?.address || '',
+          address: maskPublicAddress(order.customer?.address),
         },
         items: order.items.map((i) => ({
           product: {

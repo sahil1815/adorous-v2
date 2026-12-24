@@ -24,6 +24,7 @@ import {
 import { PRODUCTS } from '@/data/catalogue';
 import { getPublicOrderTracking } from '@/app/actions/orderActions';
 import { formatPrice } from '@/lib/formatPrice';
+import { STORE_CONFIG } from '@/lib/storeConfig';
 
 interface TrackingStep {
   title: string;
@@ -190,7 +191,7 @@ function TrackOrderContent() {
               time: currentStepIndex >= 1 ? 'Micro-Inspected' : 'Upcoming',
               completed: currentStepIndex >= 1,
               current: currentStepIndex === 1,
-              description: 'Carefully wrapped in signature velvet keepsake pouch and sealed.',
+              description: 'Quality checked and packed in protective boutique packaging.',
             },
             {
               title: 'Handed to Courier Partner',
@@ -271,7 +272,7 @@ function TrackOrderContent() {
             time: '01:45 PM · Micro-Inspected',
             completed: true,
             current: false,
-            description: 'Carefully wrapped in signature velvet keepsake pouch and sealed.',
+            description: 'Quality checked and packed in protective boutique packaging.',
           },
           {
             title: 'Handed to Courier Partner',
@@ -308,10 +309,10 @@ function TrackOrderContent() {
         statusText: 'Out for Doorstep Delivery (Rajshahi Metro)',
         statusBadge: 'out_for_delivery',
         currentStepIndex: 3,
-        recipientName: 'Sumaiya Rahman',
-        recipientPhone: '+880 1712-345678',
+        recipientName: 'S***** R*****',
+        recipientPhone: '+880 17****678',
         district: 'Rajshahi (Boalia)',
-        address: 'Devisingpara, Islampara, Boalia, Rajshahi',
+        address: 'Verified doorstep address (masked for privacy)',
         estimatedDelivery: 'Today by 5:30 PM',
         paymentMethod: 'Cash on Delivery (COD)',
         codAmount: 2650,
@@ -340,7 +341,7 @@ function TrackOrderContent() {
             time: 'Yesterday · 03:10 PM',
             completed: true,
             current: false,
-            description: 'Electroplating inspection passed. Packed in rigid keepsake box with velvet pouch.',
+            description: 'Quality checked and packed in protective boutique packaging.',
           },
           {
             title: 'Handed to Steadfast Courier Hub',
@@ -373,10 +374,10 @@ function TrackOrderContent() {
         statusText: 'In Transit to Chittagong Regional Hub',
         statusBadge: 'transit',
         currentStepIndex: 2,
-        recipientName: 'Tasnim Chowdhury',
-        recipientPhone: '+880 1819-876543',
+        recipientName: 'T***** C*****',
+        recipientPhone: '+880 18****543',
         district: 'Chittagong (Nasirabad Housing Society)',
-        address: 'Villa Noor, Road 3, Nasirabad, Chittagong',
+        address: 'Verified doorstep address (masked for privacy)',
         estimatedDelivery: 'Tomorrow afternoon (2:00 PM - 5:00 PM)',
         paymentMethod: 'Cash on Delivery (COD)',
         codAmount: 1850,
@@ -444,7 +445,7 @@ function TrackOrderContent() {
         recipientPhone: '+880 17XXXXXXXX',
         district: 'Bangladesh (64 Districts Coverage)',
         address: 'Registered Patron Delivery Address',
-        estimatedDelivery: '1–3 Business Days',
+        estimatedDelivery: '1–2 days (Dhaka) · 2–4 days (Outside Dhaka)',
         paymentMethod: 'Cash on Delivery (COD)',
         codAmount: 2650,
         items: [
@@ -472,7 +473,7 @@ function TrackOrderContent() {
             time: 'In Progress',
             completed: true,
             current: true,
-            description: 'Undergoing 22k electroplate check before courier handover.',
+            description: 'Undergoing final quality check before courier handover.',
           },
           {
             title: 'Courier Hub Handover',
@@ -485,7 +486,7 @@ function TrackOrderContent() {
           {
             title: 'Doorstep Delivery (Cash on Delivery)',
             location: 'Destination Address',
-            time: '1-3 Business Days',
+            time: '1–2 days (Dhaka) · 2–4 days (Outside Dhaka)',
             completed: false,
             current: false,
             description: 'Inspect package exterior prior to Cash on Delivery payment.',
@@ -510,7 +511,7 @@ function TrackOrderContent() {
   const generateWhatsAppInquiry = () => {
     const ref = trackingData ? trackingData.orderId : inputQuery || 'my order';
     const msg = `Hello Adorous Fashion! I am inquiring about the dispatch status of my order ${ref}. Please provide a live update on my delivery.`;
-    return `https://wa.me/8801577731381?text=${encodeURIComponent(msg)}`;
+    return `${STORE_CONFIG.contact.whatsappUrl}?text=${encodeURIComponent(msg)}`;
   };
 
   return (
@@ -697,7 +698,7 @@ function TrackOrderContent() {
                     </p>
                     <div className="pt-2 flex flex-wrap items-center gap-3">
                       <a
-                        href={`https://wa.me/8801854411797?text=${encodeURIComponent(
+                        href={`${STORE_CONFIG.contact.whatsappUrl}?text=${encodeURIComponent(
                           `Hello Adorous Fashion, I am contacting you regarding order ${trackingData.orderId}. My submitted TrxID is ${trackingData.transactionId || ''}. Here is my payment receipt screenshot:`
                         )}`}
                         target="_blank"
