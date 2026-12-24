@@ -1,6 +1,7 @@
 import { STORE_CONFIG } from '@/lib/storeConfig';
 
 const ALLOWED_REMOTE_HOSTS = new Set([
+  'media.adorousfashion.store',
   'ik.imagekit.io',
   'imagekit.io',
   'res.cloudinary.com',
@@ -9,6 +10,16 @@ const ALLOWED_REMOTE_HOSTS = new Set([
   'images.unsplash.com',
   'lh3.googleusercontent.com',
 ]);
+
+function getConfiguredR2Host(): string | null {
+  const raw = process.env.NEXT_PUBLIC_R2_PUBLIC_URL;
+  if (!raw) return null;
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Returns true if the image source can be safely served through next/image
@@ -25,7 +36,12 @@ export function canUseNextImage(src?: string | null): boolean {
     const { protocol, hostname } = new URL(src);
     if (protocol !== 'https:') return false;
     const host = hostname.toLowerCase();
-    return ALLOWED_REMOTE_HOSTS.has(host) || host.endsWith('.supabase.co');
+    const r2Host = getConfiguredR2Host();
+    return (
+      ALLOWED_REMOTE_HOSTS.has(host) ||
+      (r2Host !== null && host === r2Host) ||
+      host.endsWith('.supabase.co')
+    );
   } catch {
     return false;
   }

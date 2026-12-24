@@ -9,6 +9,7 @@ const nextConfig = {
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 86400,
     remotePatterns: [
+      { protocol: 'https', hostname: 'media.adorousfashion.store' },
       { protocol: 'https', hostname: 'ik.imagekit.io' },
       { protocol: 'https', hostname: 'imagekit.io' },
       { protocol: 'https', hostname: 'res.cloudinary.com' },
