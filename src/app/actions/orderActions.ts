@@ -2,6 +2,7 @@
 
 import { prisma } from '@/lib/db';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { notifyIndexNow } from '@/lib/indexNow';
 import {
@@ -1525,15 +1526,70 @@ function maskPublicAddress(address?: string | null): string {
   return (address || '').trim() ? 'Verified doorstep address (masked for privacy)' : '';
 }
 
+function maskPublicTransactionId(trxId?: string | null): string | null {
+  const trimmed = (trxId || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.length <= 4) return '****';
+  if (trimmed.length <= 6) return `${trimmed.slice(0, 2)}***${trimmed.slice(-1)}`;
+  return `${trimmed.slice(0, 3)}****${trimmed.slice(-3)}`;
+}
+
+const TRACKING_RATE_WINDOW_MS = 60 * 1000;
+const MAX_TRACKING_LOOKUPS_PER_MIN = 15;
+const trackingRateMap = new Map<string, { count: number; windowStart: number }>();
+let lastTrackingRateCleanup = Date.now();
+
+function checkTrackingRateLimit(ipKey: string): boolean {
+  const now = Date.now();
+  if (now - lastTrackingRateCleanup > 5 * 60 * 1000) {
+    lastTrackingRateCleanup = now;
+    for (const [key, entry] of trackingRateMap.entries()) {
+      if (now - entry.windowStart > TRACKING_RATE_WINDOW_MS) {
+        trackingRateMap.delete(key);
+      }
+    }
+  }
+
+  const existing = trackingRateMap.get(ipKey);
+  if (!existing || now - existing.windowStart > TRACKING_RATE_WINDOW_MS) {
+    trackingRateMap.set(ipKey, { count: 1, windowStart: now });
+    return true;
+  }
+
+  if (existing.count >= MAX_TRACKING_LOOKUPS_PER_MIN) {
+    return false;
+  }
+
+  existing.count += 1;
+  return true;
+}
+
 /**
  * Public, privacy-safe order tracking lookup by Order ID or Customer Phone.
- * Returns only tracking-relevant fields for the requested order.
+ * Enforces rate limiting and masks all PII (name, phone, address, TrxID, custom notes)
+ * unless the caller is authenticated as the verified account owner or an admin.
  */
 export async function getPublicOrderTracking(query: string) {
   try {
-    const clean = (query || '').trim();
-    if (!clean) {
+    const clean = typeof query === 'string' ? query.trim() : '';
+    if (!clean || clean.length > 48) {
       return { success: false, error: 'Please enter a valid Order Reference or Phone Number' };
+    }
+
+    try {
+      const headerList = await headers();
+      const clientIp =
+        headerList.get('x-real-ip') ||
+        headerList.get('x-forwarded-for')?.split(',')[0].trim() ||
+        'unknown';
+      if (!checkTrackingRateLimit(clientIp)) {
+        return {
+          success: false,
+          error: 'Too many tracking requests. Please wait a minute before searching again.',
+        };
+      }
+    } catch {
+      // Non-request invocation fallback
     }
 
     const cleanDigits = clean.replace(/[^0-9]/g, '');
@@ -1542,8 +1598,8 @@ export async function getPublicOrderTracking(query: string) {
       where: {
         OR: [
           { orderId: clean },
-          ...(cleanDigits.length >= 10
-            ? [{ customer: { phone: { contains: cleanDigits.slice(-10) } } }]
+          ...(cleanDigits.length >= 10 && cleanDigits.length <= 14
+            ? [{ customer: { phone: { endsWith: cleanDigits.slice(-10) } } }]
             : []),
         ],
       },
@@ -1562,6 +1618,14 @@ export async function getPublicOrderTracking(query: string) {
       return { success: false, error: 'No order found matching this reference' };
     }
 
+    const [adminSession, customerSession] = await Promise.all([
+      verifyAdminSession(),
+      getCustomerSessionFromCookie(),
+    ]);
+    const isVerifiedOwnerOrAdmin =
+      Boolean(adminSession) ||
+      Boolean(customerSession?.sub && order.customerUserId && customerSession.sub === order.customerUserId);
+
     const isDhaka = Boolean(order.customer?.district?.toLowerCase().includes('dhaka'));
     const consignment = order.consignmentId || `ST-${order.orderId.replace(/[^0-9]/g, '') || '884920'}`;
 
@@ -1575,15 +1639,23 @@ export async function getPublicOrderTracking(query: string) {
         consignmentId: consignment,
         paymentMethod: order.paymentMethod,
         paymentStatus: order.paymentStatus,
-        transactionId: order.transactionId,
+        transactionId: isVerifiedOwnerOrAdmin
+          ? order.transactionId
+          : maskPublicTransactionId(order.transactionId),
         codAmount: (order.paymentMethod?.toLowerCase().includes('online') || order.paymentMethod?.toLowerCase().includes('bkash'))
           ? 0
           : (typeof (order as any).codAmount === 'number' ? (order as any).codAmount : order.grandTotal),
         customer: {
-          fullName: maskPublicName(order.customer?.fullName),
-          phone: maskPublicPhone(order.customer?.phone),
+          fullName: isVerifiedOwnerOrAdmin
+            ? (order.customer?.fullName || 'Valued Patron')
+            : maskPublicName(order.customer?.fullName),
+          phone: isVerifiedOwnerOrAdmin
+            ? (order.customer?.phone || '')
+            : maskPublicPhone(order.customer?.phone),
           district: order.customer?.district || (isDhaka ? 'Dhaka' : 'Nationwide'),
-          address: maskPublicAddress(order.customer?.address),
+          address: isVerifiedOwnerOrAdmin
+            ? (order.customer?.address || '')
+            : maskPublicAddress(order.customer?.address),
         },
         items: order.items.map((i) => ({
           product: {
@@ -1600,7 +1672,7 @@ export async function getPublicOrderTracking(query: string) {
           },
           selectedSize: i.selectedSize || undefined,
           selectedSet: i.selectedSet || undefined,
-          customNote: i.customNote || undefined,
+          customNote: isVerifiedOwnerOrAdmin ? (i.customNote || undefined) : undefined,
           quantity: i.quantity,
         })),
         grandTotal: order.grandTotal,
@@ -1608,9 +1680,9 @@ export async function getPublicOrderTracking(query: string) {
         subtotal: order.subtotal,
       },
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('[getPublicOrderTracking] Error:', error);
-    return { success: false, error: error?.message || 'Database error occurred while fetching tracking details' };
+    return { success: false, error: 'Unable to retrieve tracking details right now. Please try again shortly.' };
   }
 }
 
