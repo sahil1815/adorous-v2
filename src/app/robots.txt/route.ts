@@ -58,6 +58,24 @@ Disallow: /api/admin/
 Disallow: /preview/
 Disallow: /review/
 
+User-Agent: GPTBot
+Disallow: /
+
+User-Agent: ClaudeBot
+Disallow: /
+
+User-Agent: Google-Extended
+Disallow: /
+
+User-Agent: CCBot
+Disallow: /
+
+User-Agent: Bytespider
+Disallow: /
+
+User-Agent: meta-externalagent
+Disallow: /
+
 Content-Signal: search=yes, ai-train=no
 
 Sitemap: ${STORE_CONFIG.siteUrl}/sitemap.xml
