@@ -187,7 +187,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   });
   const [mixErrorMessage, setMixErrorMessage] = useState<string | null>(null);
   const [activeImage, setActiveImage] = useState<string>(
-    (product.featuredImage || matchedInitialColor?.image) || ''
+    getDisplayImageUrl(product.featuredImage || matchedInitialColor?.image || '')
   );
 
   useEffect(() => {
@@ -200,7 +200,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
     if (matched) {
       setSelectedColor(matched);
       if (matched.image) {
-        setActiveImage(matched.image);
+        setActiveImage(getDisplayImageUrl(matched.image));
       }
       setColorQuantities(() => {
         const next: Record<string, number> = {};
@@ -258,7 +258,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
 
   // Carousel State
   const [currentIndex, setCurrentIndex] = useState(() => {
-    const initialImg = matchedInitialColor?.image || product.featuredImage;
+    const initialImg = getDisplayImageUrl(matchedInitialColor?.image || product.featuredImage);
     const idx = allDisplayImages.indexOf(initialImg);
     return idx >= 0 ? idx : 0;
   });
@@ -307,7 +307,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
     const newImg = allDisplayImages[boundedIdx];
     if (newImg) {
       setActiveImage(newImg);
-      const matchedColor = product.colorways.find((c) => c.image === newImg);
+      const matchedColor = product.colorways.find((c) => c.image && getDisplayImageUrl(c.image) === newImg);
       if (matchedColor && matchedColor.id !== selectedColor.id) {
         setSelectedColor(matchedColor);
         const url = new URL(window.location.href);
@@ -529,8 +529,9 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   const handleColorChange = (colorway: Colorway) => {
     setSelectedColor(colorway);
     if (colorway.image) {
-      setActiveImage(colorway.image);
-      const idx = allDisplayImages.indexOf(colorway.image);
+      const normalized = getDisplayImageUrl(colorway.image);
+      setActiveImage(normalized);
+      const idx = allDisplayImages.indexOf(normalized);
       if (idx !== -1) {
         setCurrentIndex(idx);
       }
@@ -546,7 +547,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
     if (idx !== -1) {
       setCurrentIndex(idx);
     }
-    const matchedColor = product.colorways.find((c) => c.image === img);
+    const matchedColor = product.colorways.find((c) => c.image && getDisplayImageUrl(c.image) === img);
     if (matchedColor && matchedColor.id !== selectedColor.id) {
       setSelectedColor(matchedColor);
       const url = new URL(window.location.href);
@@ -836,6 +837,9 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                           <img
                             src={img}
                             alt={`${product.name} - View ${idx + 1}`}
+                            loading={idx === 0 || isActive ? 'eager' : 'lazy'}
+                            decoding={idx === 0 || isActive ? 'sync' : 'async'}
+                            fetchPriority={idx === 0 || isActive ? 'high' : 'auto'}
                             onLoad={(e) => {
                               const { naturalWidth, naturalHeight } = e.currentTarget;
                               if (naturalWidth && naturalHeight) {

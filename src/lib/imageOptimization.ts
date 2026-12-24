@@ -75,7 +75,7 @@ export function getSeoSafeImageUrl(rawUrl?: string | null, baseUrl: string = STO
  * Normalizes a product or category image URL for browser rendering so .heic
  * Shopify URLs always serve as optimized JPEG via /api/media/image.jpg.
  */
-export function getDisplayImageUrl(rawUrl?: string | null): string {
+export function getDisplayImageUrl(rawUrl?: string | null, width?: number): string {
   if (!rawUrl || !rawUrl.trim()) {
     return '/images/hero/hero-still-life.jpg';
   }
@@ -85,7 +85,11 @@ export function getDisplayImageUrl(rawUrl?: string | null): string {
       const parsed = new URL(trimmed);
       if (parsed.hostname.toLowerCase() === 'cdn.shopify.com') {
         const cleanShopify = `${parsed.origin}${parsed.pathname}${parsed.searchParams.get('v') ? `?v=${parsed.searchParams.get('v')}` : ''}`;
-        return `/api/media/image.jpg?s=${encodeBase64Url(cleanShopify)}`;
+        const widthParam =
+          typeof width === 'number' && Number.isFinite(width)
+            ? `&w=${Math.max(200, Math.min(1200, Math.round(width)))}`
+            : '';
+        return `/api/media/image.jpg?s=${encodeBase64Url(cleanShopify)}${widthParam}`;
       }
     } catch {}
   }

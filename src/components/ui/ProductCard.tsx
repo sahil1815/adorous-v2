@@ -98,7 +98,7 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
   const rawDisplayImage = (userSelectedColor
     ? (userSelectedColor.image || product.featuredImage || '')
     : (product.featuredImage || defaultColor?.image || activeColor?.image || '')) || '/images/hero/hero-still-life.jpg';
-  const displayImage = getDisplayImageUrl(rawDisplayImage);
+  const displayImage = getDisplayImageUrl(rawDisplayImage, 720);
 
   return (
     <div className="group flex flex-col bg-paper border border-line/70 hover:border-gold/60 transition-all duration-300 w-full min-w-0 overflow-hidden">
@@ -112,6 +112,8 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           <img
             src={displayImage}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className={`w-full h-full object-cover object-center group-hover:scale-105 transition-all duration-500 ${
               isCurrentColorOutOfStock ? 'opacity-85 contrast-[0.95]' : ''
             }`}

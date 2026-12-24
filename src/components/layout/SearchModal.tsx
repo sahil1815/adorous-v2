@@ -9,7 +9,7 @@ import { useInventory } from '@/context/InventoryContext';
 import { Product } from '@/types';
 import { formatPrice } from '@/lib/formatPrice';
 import { isProductOutOfStock } from '@/lib/productStock';
-import { canUseNextImage } from '@/lib/imageOptimization';
+import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -66,9 +66,9 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
   const quickSearches = [
     'Zari Bridal Choker',
     'Velvet Churi',
-    'Polki Pendant',
+    'Pearl Pendant',
     'Architectural Bag',
-    'Windproof Umbrella',
+    'Compact Umbrella',
     'Emerald',
     'Hasli',
   ];
@@ -219,7 +219,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="relative w-12 h-14 bg-stone rounded-xs overflow-hidden shrink-0 border border-line">
                           {(() => {
-                            const imgSrc = p.featuredImage || '/images/hero/hero-still-life.jpg';
+                            const imgSrc = getDisplayImageUrl(p.featuredImage, 200);
                             return !canUseNextImage(imgSrc) ? (
                               <img
                                 src={imgSrc}
