@@ -270,10 +270,10 @@ function AddProductContent() {
 
   // Bullet Points
   const [details, setDetails] = useState<string[]>([
-    'Premium 22k antique gold electroplated brass alloy',
-    'Micro-inlaid polki stones set in traditional closed back kundan',
-    'Lined with soft silk thread cord and adjustable tassel closure',
-    'Presented inside our signature rigid 1200gsm stone keepsake box',
+    'Gold-tone anti-tarnish alloy finish',
+    'Hypoallergenic, skin-friendly craftsmanship',
+    'Lightweight comfort for festive and everyday wear',
+    'Quality-checked before dispatch from our Rajshahi boutique',
   ]);
 
   // Pieces Included
@@ -285,7 +285,7 @@ function AddProductContent() {
   const [newPieceText, setNewPieceText] = useState('');
 
   // Complimentary Packaging / Gift Item
-  const [hasComplimentaryItem, setHasComplimentaryItem] = useState(true);
+  const [hasComplimentaryItem, setHasComplimentaryItem] = useState(false);
   const [complimentaryItemText, setComplimentaryItemText] = useState('Adorous Signature Keepsake Box & Velvet Pouch');
 
   // Colorways

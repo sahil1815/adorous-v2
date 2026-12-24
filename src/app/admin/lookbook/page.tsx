@@ -1005,7 +1005,7 @@ export default function AdminLookbookPage() {
                     type="text"
                     value={formTagline}
                     onChange={(e) => setFormTagline(e.target.value)}
-                    placeholder="e.g. 22k Antique Filigree on Architectural Limestone Plinths"
+                    placeholder="e.g. Antique Gold-Tone Filigree on Architectural Limestone Plinths"
                     className="w-full bg-[#1C1C1C] border border-white/15 rounded-xs px-3 py-2 text-white focus:outline-none focus:border-gold"
                   />
                 </div>

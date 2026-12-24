@@ -115,14 +115,14 @@ export default function AdminLogisticsPage() {
           <div>
             <div className="flex items-center space-x-2">
               <span className="font-extrabold text-xl sm:text-2xl tracking-[0.16em] uppercase text-gold print:text-black">
-                Adorous Fashion Dhaka
+                Adorous Fashion Rajshahi
               </span>
               <span className="px-2 py-0.5 bg-sand print:bg-gray-100 text-ink text-[10px] uppercase font-bold rounded-xs">
                 Logistics Desk
               </span>
             </div>
             <p className="text-xs text-paper/60 print:text-gray-600 mt-1">
-              Adorous Fashion Dispatch Office · Tejgaon Hub Pickup Branch
+              Adorous Fashion Dispatch Office · Rajshahi, Bangladesh
             </p>
           </div>
 

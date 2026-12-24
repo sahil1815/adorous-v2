@@ -54,7 +54,7 @@ export const DEFAULT_LOOKBOOK_LOOKS: LookbookLook[] = [
     id: 'look-01',
     numeral: 'LOOK I',
     title: 'The Regal Zamindar Suite',
-    tagline: '22k Antique Filigree on Architectural Limestone Plinths',
+    tagline: 'Antique Gold-Tone Filigree on Architectural Limestone Plinths',
     description:
       'Inspired by the grand zamindar palaces of Bengal. Heavy antique gold choker with hand-strung micro-pearls pairs with our signature imperial emerald velvet bangles and an architectural charcoal top-handle.',
     heroImage: '/images/hero/hero-still-life.jpg',
@@ -89,9 +89,9 @@ export const DEFAULT_LOOKBOOK_LOOKS: LookbookLook[] = [
     id: 'look-03',
     numeral: 'LOOK III',
     title: 'Monsoon Serenade in Gulshan',
-    tagline: 'Hand-Turned Chestnut Wood & Rainproof High-Density Silk',
+    tagline: 'Compact Rain & UV Protection Paired with Structured Totes',
     description:
-      'Rainy days in Dhaka demand unapologetic elegance. Our UV50+ windproof umbrella with hand-turned chestnut curved handle pairs seamlessly with our structured tote.',
+      'Rainy days in Dhaka call for effortless practicality. Our UV50+ compact umbrella pairs seamlessly with our structured tote.',
     heroImage: '/images/products/bag-gulshan-charcoal.jpg',
     palette: [
       { name: 'Chestnut Wood', hex: '#5A321E' },
@@ -112,7 +112,7 @@ export const DEFAULT_LOOKBOOK_LOOKS: LookbookLook[] = [
     heroImage: '/images/products/churi-meher-emerald.jpg',
     palette: [
       { name: 'Emerald Velvet', hex: '#164A2B' },
-      { name: 'Antique 22k Gold', hex: '#C6A96E' },
+      { name: 'Antique Gold-Tone', hex: '#C6A96E' },
       { name: 'Crimson Ruby', hex: '#7B1925' },
     ],
     itemIds: ['churi-01', 'ear-01', 'churi-02'],
