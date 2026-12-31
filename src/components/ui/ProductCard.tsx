@@ -61,13 +61,29 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
   const isCurrentColorOutOfStock = isColorwayOutOfStock(product, activeColor);
   const isLowStock = isProductLowStock(product);
 
-  // Canonical price & discount (consistent across SSR, cards, PDP, JSON-LD, and feeds)
+  // Flat discount rule (synchronized with ProductDetailClient, CartDrawer, and Checkout):
+  // If product already has more discount than discountPercent, keep it as is;
+  // otherwise apply flat discountPercent off baseOriginalPrice.
   const {
-    sellingPrice,
-    comparePrice: strikethroughPrice,
-    discountPercent: displayDiscountPct,
+    sellingPrice: canonicalSellingPrice,
+    comparePrice: canonicalComparePrice,
+    discountPercent: existingDiscountPct,
   } = resolveCanonicalProductPricing(product);
-  const hasCheckoutOffer = isOfferActive && discountPercent > 0;
+
+  const baseOriginalPrice = canonicalComparePrice ?? canonicalSellingPrice;
+
+  const isPercentOfferActive = isOfferActive && discountPercent > 0;
+  const hasHigherExistingDiscount = isPercentOfferActive && existingDiscountPct > discountPercent;
+  const displayDiscountPct = isPercentOfferActive
+    ? (hasHigherExistingDiscount ? existingDiscountPct : discountPercent)
+    : existingDiscountPct;
+
+  const targetPrice = Math.round(baseOriginalPrice * (1 - discountPercent / 100));
+  const sellingPrice = isPercentOfferActive
+    ? (hasHigherExistingDiscount ? canonicalSellingPrice : Math.min(canonicalSellingPrice, targetPrice))
+    : canonicalSellingPrice;
+
+  const strikethroughPrice = baseOriginalPrice > sellingPrice ? baseOriginalPrice : null;
 
   const isSaved = isInWishlist(product.id);
 
@@ -170,11 +186,6 @@ export default function ProductCard({ product: rawProduct }: ProductCardProps) {
           {isOfferActive && freeDelivery && !isAllOutOfStock && !isCurrentColorOutOfStock && (
             <span className="bg-emerald-900/90 text-emerald-100 text-[9px] sm:text-[10px] tracking-[0.1em] uppercase px-2 py-0.5 font-semibold shadow-xs border border-emerald-400/30 backdrop-blur-xs">
               Free Delivery
-            </span>
-          )}
-          {hasCheckoutOffer && !isAllOutOfStock && !isCurrentColorOutOfStock && (
-            <span className="bg-ink/90 text-gold-light text-[9px] sm:text-[10px] tracking-[0.08em] uppercase px-2 py-0.5 font-semibold shadow-xs border border-gold/40">
-              +{discountPercent}% at Checkout
             </span>
           )}
         </div>

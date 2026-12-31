@@ -1107,41 +1107,55 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
                 </p>
               )}
 
-              {/* Top Price Slot: Canonical Price with Strikethrough & Checkout Offer Note */}
+              {/* Top Price Slot: Live Selling Price with Strikethrough & Single Combined Discount */}
               <div className="mt-2 sm:mt-3.5 pt-2 sm:pt-3 border-t border-line flex items-center justify-between flex-wrap gap-1.5">
                 <div className="flex items-baseline space-x-2 sm:space-x-2.5 flex-wrap gap-y-1">
                   {(() => {
-                    const { sellingPrice, comparePrice, discountPercent: productDiscountPct } =
-                      resolveCanonicalProductPricing(effectiveProduct);
-                    const offerLabel = settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Welcome Offer';
-                    const hasCheckoutDiscount = isOfferActive && discountPercent > 0;
+                    const {
+                      sellingPrice: canonicalSellingPrice,
+                      comparePrice: canonicalComparePrice,
+                      discountPercent: existingDiscountPct,
+                    } = resolveCanonicalProductPricing(effectiveProduct);
+                    const comparePrice = canonicalComparePrice ?? canonicalSellingPrice;
+                    const hasPercentOffer = isOfferActive && discountPercent > 0;
+                    const hasHigherExistingDiscount = hasPercentOffer && existingDiscountPct > discountPercent;
+                    const effectiveDiscountPct = hasPercentOffer
+                      ? (hasHigherExistingDiscount ? existingDiscountPct : discountPercent)
+                      : existingDiscountPct;
+                    const targetPrice = Math.round(comparePrice * (1 - discountPercent / 100));
+                    const displayPrice = hasPercentOffer
+                      ? (hasHigherExistingDiscount ? canonicalSellingPrice : Math.min(canonicalSellingPrice, targetPrice))
+                      : canonicalSellingPrice;
+                    const showStrikethrough = comparePrice > displayPrice;
+                    const offerLabel = settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer';
 
                     return (
                       <>
                         <span className="font-bold text-xl sm:text-3xl text-ink tabular-nums">
-                          ৳{formatPrice(sellingPrice)}
+                          ৳{formatPrice(displayPrice)}
                         </span>
-                        {comparePrice && comparePrice > sellingPrice && (
-                          <>
-                            <span className="text-xs sm:text-base text-text-muted line-through tabular-nums">
-                              ৳{formatPrice(comparePrice)}
-                            </span>
-                            <span className="text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60">
-                              ({productDiscountPct}% OFF)
-                            </span>
-                          </>
+                        {showStrikethrough && (
+                          <span className="text-xs sm:text-base text-text-muted line-through tabular-nums">
+                            ৳{formatPrice(comparePrice)}
+                          </span>
                         )}
-                        {hasCheckoutDiscount && (
-                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/80">
-                            <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
-                            <span>{discountPercent}% {offerLabel} at Checkout</span>
+                        {effectiveDiscountPct > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded-[2px] border border-amber-200/60">
+                            {hasPercentOffer ? (
+                              <>
+                                <Tag className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                                <span>{effectiveDiscountPct}% OFF · {hasHigherExistingDiscount ? 'Special Offer' : offerLabel}</span>
+                              </>
+                            ) : (
+                              <span>({effectiveDiscountPct}% OFF)</span>
+                            )}
                           </span>
                         )}
                         {isOfferActive && freeDelivery && (
                           <span className="inline-flex items-center gap-1 text-[10px] sm:text-xs font-bold text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded-[2px] border border-emerald-200/80">
                             <Truck className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-emerald-700" />
                             <span>
-                              Free Delivery · {offerLabel}
+                              {hasPercentOffer ? '+ Free Delivery' : `Free Delivery · ${offerLabel}`}
                               {settings?.minOrderAmount && settings.minOrderAmount > 0 ? ` (৳${formatPrice(settings.minOrderAmount)}+)` : ''}
                             </span>
                           </span>
