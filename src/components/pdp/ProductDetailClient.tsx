@@ -19,6 +19,7 @@ import { getProductPieceInfo } from '@/lib/productPieces';
 import { isProductOutOfStock } from '@/lib/productStock';
 import { canUseNextImage, getDisplayImageUrl } from '@/lib/imageOptimization';
 import { resolveCanonicalProductPricing } from '@/lib/productPricing';
+import { buildDirectProductWhatsAppUrl } from '@/lib/whatsappOrderMessage';
 import { event as trackFbEvent } from '@/lib/fpixel';
 import { trackViewItem } from '@/lib/gtag';
 import {
@@ -66,7 +67,7 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
   const router = useRouter();
   const { addItem, addMultipleItems, closeCart, openCart, totalItems } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
-  const { isOfferActive, discountPercent, freeDelivery, calculateDiscount, settings } = useNewVisitorOffer();
+  const { isOfferActive, discountPercent, freeDelivery, isFreeDeliveryEligible, calculateCompareDiscount, settings } = useNewVisitorOffer();
   const { getReviewsForProduct } = useReviews();
   const contextReviews = getReviewsForProduct(product.id, product.slug).filter((r) => r.status === 'approved');
   const approvedReviews = initialReviews.length > 0 ? initialReviews : contextReviews;
@@ -627,49 +628,40 @@ export default function ProductDetailClient({ product, pairsWellWith, trustPolic
 
   // WhatsApp order link pre-filling
   const generateDirectWhatsAppLink = () => {
-    let message = `Hello Adorous Fashion,\n\nI would like to place an order for:\n`;
-    message += `Product: ${product.name}\n`;
-    message += `Category: ${product.categoryLabel}\n`;
-    if (selectedSetTier) {
-      message += `Set / Pack: ${selectedSetTier.name} (৳${formatPrice(effectiveProduct.price)})\n`;
-    }
+    const activeColorItems =
+      purchaseMode === 'mix'
+        ? (product.colorways || [])
+            .filter((c) => (colorQuantities[c.id] || 0) > 0)
+            .map((c) => ({ name: c.name, quantity: colorQuantities[c.id] }))
+        : undefined;
+    const effectiveQty =
+      purchaseMode === 'mix' ? (totalMixItems > 0 ? totalMixItems : 1) : quantity;
+    const { discountAmount: nvoDiscount, payableSubtotal: nvoPayable } =
+      calculateCompareDiscount([{ product: effectiveProduct, quantity: effectiveQty }]);
+    const sellingSubtotal =
+      Math.max(0, Math.round(Number(effectiveProduct.price) || 0)) * effectiveQty;
+    const nvoFreeDeliveryActive = isFreeDeliveryEligible(sellingSubtotal);
+    const offerLabel =
+      settings?.discountReason?.trim() || settings?.timerLabel?.trim() || 'Special Offer';
 
-    if (purchaseMode === 'mix') {
-      const activeColorItems = (product.colorways || []).filter(
-        (c) => (colorQuantities[c.id] || 0) > 0
-      );
-      if (activeColorItems.length > 0) {
-        message += `Colours & Quantities (Mix Order):\n`;
-        activeColorItems.forEach((c) => {
-          message += ` - ${c.name}: ${colorQuantities[c.id]} pc(s)\n`;
-        });
-      } else {
-        message += `Selected Colour: ${selectedColor.name}\n`;
-      }
-      if (effectiveSize) {
-        message += `Size: ${effectiveSize}\n`;
-      }
-      if (effectiveNote) {
-        message += `Special Instructions: "${effectiveNote}"\n`;
-      }
-      const effectiveQty = totalMixItems > 0 ? totalMixItems : 1;
-      message += `Total Pieces: ${effectiveQty}\n`;
-      message += `Total: ৳${formatPrice(effectiveProduct.price * effectiveQty)}\n\n`;
-    } else {
-      message += `Selected Colour: ${selectedColor.name}\n`;
-      if (effectiveSize) {
-        message += `Size: ${effectiveSize}\n`;
-      }
-      if (effectiveNote) {
-        message += `Special Instructions: "${effectiveNote}"\n`;
-      }
-      message += `Quantity: ${quantity}\n`;
-      message += `Total: ৳${formatPrice(effectiveProduct.price * quantity)}\n\n`;
-    }
-
-    message += `Payment: Cash on Delivery (COD)\n`;
-    message += `Please confirm my delivery details.`;
-    return `https://wa.me/8801577731381?text=${encodeURIComponent(message)}`;
+    return buildDirectProductWhatsAppUrl({
+      productName: product.name,
+      categoryLabel: product.categoryLabel,
+      price: effectiveProduct.price,
+      originalPrice: effectiveProduct.originalPrice,
+      selectedSetName: selectedSetTier?.name,
+      purchaseMode,
+      selectedColorName: selectedColor.name,
+      mixColorItems: activeColorItems,
+      quantity: effectiveQty,
+      selectedSize: effectiveSize || undefined,
+      customNote: effectiveNote,
+      isNvoOfferActive: isOfferActive,
+      nvoDiscountAmount: nvoDiscount,
+      nvoPayableSubtotal: nvoPayable,
+      nvoFreeDeliveryActive,
+      offerLabel,
+    });
   };
 
   const handleShare = () => {

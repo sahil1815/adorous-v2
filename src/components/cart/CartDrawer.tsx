@@ -8,6 +8,7 @@ import { useNewVisitorOffer, getItemComparePrice } from '@/context/NewVisitorOff
 import { formatPrice } from '@/lib/formatPrice';
 import { isColorwayOutOfStock } from '@/lib/productStock';
 import { canUseNextImage } from '@/lib/imageOptimization';
+import { buildCartWhatsAppUrl } from '@/lib/whatsappOrderMessage';
 import CartItemNoteEditor from '@/components/cart/CartItemNoteEditor';
 import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, MessageCircle, Truck, ShieldCheck, ChevronDown, Sparkles, Gift, AlertCircle } from 'lucide-react';
 
@@ -37,33 +38,24 @@ export default function CartDrawer() {
 
   // WhatsApp order text generation
   const generateWhatsAppOrderUrl = () => {
-    let text = `Hello Adorous Fashion, I would like to place a Cash on Delivery order for:\n\n`;
-    items.forEach((item, index) => {
-      text += `${index + 1}. ${item.product.name}\n   Colour: ${item.selectedColor.name}\n`;
-      if (item.selectedSet) {
-        text += `   Set: ${item.selectedSet}\n`;
-      }
-      if (item.selectedSize) {
-        text += `   Size: ${item.selectedSize}\n`;
-      }
-      if (item.customNote) {
-        text += `   Note: "${item.customNote}"\n`;
-      }
-      text += `   Qty: ${item.quantity} × ৳${formatPrice(item.product.price)} = ৳${formatPrice(item.product.price * item.quantity)}\n\n`;
+    return buildCartWhatsAppUrl({
+      items: items.map((item) => ({
+        name: item.product.name,
+        colorName: item.selectedColor.name,
+        selectedSet: item.selectedSet,
+        selectedSize: item.selectedSize,
+        customNote: item.customNote,
+        price: item.product.price,
+        originalPrice: item.product.originalPrice,
+        quantity: item.quantity,
+      })),
+      isNvoOfferActive: isOfferActive,
+      nvoDiscountPercent: discountPercent,
+      nvoDiscountAmount: nvoDiscount,
+      nvoPayableSubtotal: nvoPayable,
+      nvoFreeDeliveryActive,
+      offerLabel,
     });
-    text += `Subtotal: ৳${formatPrice(showNvoPercentDiscount ? nvoPayable : subtotal)}\n`;
-    if (showNvoPercentDiscount) {
-      text += `Offer Applied: ${offerLabel} (${discountPercent}% Off: -৳${formatPrice(nvoDiscount)})\n`;
-    }
-    if (nvoFreeDeliveryActive) {
-      text += `Delivery: Free (${offerLabel})\n`;
-    } else if (remainingForFreeShipping === 0) {
-      text += `Delivery: Free (Order > ৳2,000)\n`;
-    } else {
-      text += `Delivery: Dhaka ৳80 / Outside Dhaka ৳130\n`;
-    }
-    text += `\nPlease confirm my order.`;
-    return `https://wa.me/8801577731381?text=${encodeURIComponent(text)}`;
   };
 
   const offerMinForFreeShip =
